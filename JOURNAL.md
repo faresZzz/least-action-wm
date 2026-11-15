@@ -54,3 +54,24 @@ Chaque modification du protocole (et chaque valeur gelée) est datée ici. Le pr
   référence 23,885 à 42 images. Les horizons du protocole ne changent pas (42 et 81 restent faisables, 9 et 21 non).
   La page du projet passe de « 32 images » à « 30 images ».
 - « Aucune solution » veut dire : aucun des départs n'a convergé, pas une preuve d'infaisabilité.
+
+## 2026-11-15 — tâche 5 : coût, gradient borné, levée du vrai pendule par l'oracle
+
+- `planning/cost.py` : le coût J(u) du protocole (écart final normalisé par max(σ, σ_min), effort (λ/N) Σ (u_b/mgL)²),
+  couples par blocs de 3 images (`expand_blocks`). Le terme LeWM en différences de latents viendra avec les adaptateurs (tâche 7).
+- `planning/gd.py` : Adam sur les couples par bloc, projection dans [−u_max, u_max] après chaque pas, 8 départs, meilleur gardé.
+- `metrics/success.py` : boîte du but avec l'angle **ramené dans [−π, π]**, comme LeHami (`plan_pendulum_swingup.py`,
+  |wrap(θ − θ_goal)|) : θ = −π + 0,02 est en haut. Sans ce repli, un plan réussi était compté comme un échec.
+- **Réglages provisoires (pas gelés, ils se règlent à la tâche 6)** : pas d'Adam 0,4 N·m (celui de la figure de la page),
+  100 itérations. Choix techniques par la norme ou un précédent : au premier coup, le « plan précédent » est le plan nul
+  (précédent : la figure de la page, départ 1 = plan nul) ; le plan décalé de 6 images (2 blocs) est complété par des
+  couples nuls à la fin (convention de pytorch-mppi, `u_init = 0`).
+- **Levée par l'oracle** (latent = (sin θ, cos θ, ω/ω₀), σ = 1, λ = 0,1, départ en bas au repos, plan joué d'un coup, seed 0) :
+  rien à 21 images (attendu, aucun plan sous 30) ; levé à 42 images (effort 32,0, soit 1,34 fois l'optimum 23,9), à 51 images
+  (34,0, 1,76 fois l'optimum 19,35) et à 81 images (42,7, 3,8 fois l'optimum 11,27). Le gradient lève donc le vrai pendule
+  avec un coût au but final : le risque n° 1 du plan ne se réalise pas sur la vraie physique. L'effort reste loin de
+  l'optimum, surtout aux longs horizons : avec un coût qui ne regarde que la fin, rien ne pousse le plan vers l'effort minimal
+  au-delà du terme λ. Avec 300 itérations à 51 images, le plan finit en θ = −3,12 (en haut, de l'autre côté).
+- Tests : coût nul au but seulement, insensible à l'échelle d'une dimension (et sensible sans σ), bornes jamais dépassées
+  (et l'optimum libre est hors des bornes), gradient = différences finies à 10⁻⁸ près (gradient coupé : 17 %), solution fermée
+  du système linéaire régularisé retrouvée (λ = 0,1, distinguée de λ = 0,5) ; test lent : levée à 51 images, échec à 21.
