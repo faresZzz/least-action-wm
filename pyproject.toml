@@ -33,6 +33,7 @@ stable-worldmodel = { path = "third_party/stable-worldmodel", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["-m", "not slow"]
 markers = ["slow: long tests (oracle swing-up), run with -m slow"]
 
 [build-system]
