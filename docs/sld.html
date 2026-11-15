@@ -142,7 +142,7 @@
   <div class="prose">
     <p>Le cas central du projet : m = 1 kg, L = 1 m, donc une période propre de 2,0 s. Une image dure 0,1 s, si bien qu’une oscillation dure environ 20 images. Le moteur donne au plus <b>4 N·m</b>.</p>
     <p><b>Pourquoi 4 N·m ne suffisent pas.</b> Tenir le pendule à l’horizontale demande un couple mgL = 9,81 N·m. Avec 4 N·m, soit 0,41 fois ce poids, pousser tout droit amène le pendule à l’angle où la pesanteur compense le moteur, sin θ = 4 / 9,81, soit 0,42 rad, puis il oscille autour : dans la figure ci-dessous, il ne dépasse pas 0,9 rad. Pour monter, il lui faut une énergie 2mgL = 19,6 J, et le moteur ne peut la donner que petit à petit, en poussant au bon moment, dans le sens du mouvement : c’est le geste de la balançoire.</p>
-    <p>Sur la vraie physique, aucun plan ne lève ce pendule en moins de 32 images, soit 3,2 s : plus d’une oscillation et demie. Un plan court ne peut pas réussir, quel que soit le planificateur.</p>
+    <p>Sur la vraie physique, aucun plan ne lève ce pendule en moins de 30 images, soit 3 s : une oscillation et demie. Un plan court ne peut pas réussir, quel que soit le planificateur.</p>
   </div>
   <figure class="board">
     <div class="figmount" id="fig-balancoire"></div>
@@ -151,7 +151,7 @@
   <div class="retenir">
     <p class="label">À retenir</p>
     <ol>
-      <li>Le rapport u<sub>max</sub> / mgL est un bouton : plus il est petit, plus il faut d’oscillations pour monter. À 0,41, aucun plan ne lève le pendule en moins de 32 images.</li>
+      <li>Le rapport u<sub>max</sub> / mgL est un bouton : plus il est petit, plus il faut d’oscillations pour monter. À 0,41, aucun plan ne lève le pendule en moins de 30 images.</li>
       <li>Pomper, c’est planifier loin : les premières poussées ne servent qu’à la fin.</li>
       <li>Le projet balaie ce bouton : 3, 4, 6 et 12 N·m au jalon J2. Essaie-les avec le curseur.</li>
     </ol>
@@ -231,7 +231,7 @@
   </div>
   <div class="box regard">
     <p class="label">Deux faiblesses connues de LeHami</p>
-    <p>Il lit mal l’angle : erreur de 0,068 rad, contre 0,011 pour LeWM. Et son déroulé perd la trajectoire entre 25 et 50 images : le R² de la position latente passe de 0,646 à 25 pas à 0,373 à 50. Or lever le pendule demande au moins 32 images. La fenêtre où le modèle est fiable et celle où la tâche est faisable se recouvrent peut-être très peu : c’est le <b>premier risque scientifique</b> du projet, mesuré avant tout le reste, au jalon J0.</p>
+    <p>Il lit mal l’angle : erreur de 0,068 rad, contre 0,011 pour LeWM. Et son déroulé perd la trajectoire entre 25 et 50 images : le R² de la position latente passe de 0,646 à 25 pas à 0,373 à 50. Or lever le pendule demande au moins 30 images. La fenêtre où le modèle est fiable et celle où la tâche est faisable se recouvrent peut-être très peu : c’est le <b>premier risque scientifique</b> du projet, mesuré avant tout le reste, au jalon J0.</p>
   </div>
 </section>
 
@@ -613,7 +613,7 @@
     <li data-s="fait"><div><div class="tete"><b>Audit et état de l’art</b><time>13 et 14 novembre</time><span class="statut" data-s="fait">fait</span></div><p>Ce qui se garde du cycle 1, ce qui est faux en ligne ; LeHami relu ; cinq papiers nouveaux.</p></div></li>
     <li data-s="fait"><div><div class="tete"><b>Plan scientifique et théorie</b><time>15 novembre</time><span class="statut" data-s="fait">validé</span></div><p>Système « moindre action », quatre affirmations, proposition démontrée et contrôlée sur machine.</p></div></li>
     <li data-s="fait"><div><div class="tete"><b>Protocole et relecture critique</b><time>15 novembre</time><span class="statut" data-s="fait">validé</span></div><p>Protocole écrit d’avance ; relecture critique : 56 constats, 52 corrigés, 4 ouverts et datés.</p></div></li>
-    <li data-s="encours"><div><div class="tete"><b>Code sur le Mac</b><time>depuis le 15 novembre</time><span class="statut" data-s="encours">tâches 1 à 3 faites</span></div><p>Nouveau dépôt <code>least-action-wm</code>, tâches 1 à 10 : tout ce qui ne demande pas d’entraînement complet. Faits : le dépôt et ses dépendances épinglées, le correctif du Mac, le pendule avec frottement et son oracle dérivable, le jeu « pendule faible » (900 épisodes, 81 % des tirages rejetés comme prévu). Chaque test est prouvé dans les deux sens : il passe sur le vrai code et échoue sur une version cassée exprès. Écart noté : l’empreinte d’origine du jeu de LeHami ne se reproduit pas avec nos bibliothèques ; à frottement nul, notre fichier est identique octet pour octet à celui de son script. Premier résultat attendu : le gradient lève-t-il le vrai pendule avec un coût au but final ?</p></div></li>
+    <li data-s="encours"><div><div class="tete"><b>Code sur le Mac</b><time>depuis le 15 novembre</time><span class="statut" data-s="encours">tâches 1 à 4 faites</span></div><p>Nouveau dépôt <code>least-action-wm</code>, tâches 1 à 10 : tout ce qui ne demande pas d’entraînement complet. Faits : le dépôt et ses dépendances épinglées, le correctif du Mac, le pendule avec frottement et son oracle dérivable, le jeu « pendule faible » (900 épisodes, 81 % des tirages rejetés comme prévu), l’optimum de la vraie physique (effort minimal 23,9 à 42 images, levée possible dès 30 images et pas avant). Chaque test est prouvé dans les deux sens : il passe sur le vrai code et échoue sur une version cassée exprès. Écart noté : l’empreinte d’origine du jeu de LeHami ne se reproduit pas avec nos bibliothèques ; à frottement nul, notre fichier est identique octet pour octet à celui de son script. Premier résultat attendu : le gradient lève-t-il le vrai pendule avec un coût au but final ?</p></div></li>
     <li data-s="avenir"><div><div class="tete"><b>J0 · Reproduire LeHami</b><span class="statut" data-s="avenir">à venir</span></div></div></li>
     <li data-s="avenir"><div><div class="tete"><b>J1 · La balançoire</b><span class="statut" data-s="avenir">à venir</span></div></div></li>
     <li data-s="avenir"><div><div class="tete"><b>J2 · La carte</b><span class="statut" data-s="avenir">à venir</span></div></div></li>
