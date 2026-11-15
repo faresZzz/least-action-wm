@@ -1,0 +1,89 @@
+diff --git a/lehami/models/lehami/builders.py b/lehami/models/lehami/builders.py
+index 66592b4..cf100f6 100644
+--- a/lehami/models/lehami/builders.py
++++ b/lehami/models/lehami/builders.py
+@@ -313,6 +313,7 @@ def _encode_sequence(encoder, pixels: torch.Tensor) -> torch.Tensor:
+ 
+     For window == 1 this is the flat per-frame `encoder(pixels.reshape(B*T, ...))`.
+     """
++    pixels = pixels.contiguous()  # sandbox patch: MPS Conv+BatchNorm backward fails on non-contiguous input
+     B, T = pixels.shape[:2]
+     if getattr(encoder, "window", 1) == 1:
+         return encoder(pixels.reshape(B * T, *pixels.shape[2:])).view(B, T, -1)
+diff --git a/lehami/models/lehami/ham_flow.py b/lehami/models/lehami/ham_flow.py
+index 3e0c469..50a8bdd 100644
+--- a/lehami/models/lehami/ham_flow.py
++++ b/lehami/models/lehami/ham_flow.py
+@@ -80,7 +80,7 @@ def euler_step(
+             q32 = _ensure_grad(q.float())
+             p32 = _ensure_grad(p.float())
+             H = H_fn(q32, p32, u.float())
+-            dHdq, dHdp = torch.autograd.grad(H.sum(), [q32, p32], create_graph=create_graph)
++            dHdq, dHdp = torch.autograd.grad(H, [q32, p32], torch.ones_like(H), create_graph=create_graph)
+     return (q32 + dt * dHdp).to(q.dtype), (p32 - dt * dHdq).to(q.dtype)
+ 
+ 
+@@ -104,17 +104,17 @@ def stormer_verlet_step(
+ 
+             # Half momentum: p_{n+1/2} = p_n - (dt/2) * dH/dq(q_n, p_n)
+             H1 = H_fn(q32, p32, u32)
+-            (dHdq1,) = torch.autograd.grad(H1.sum(), [q32], create_graph=create_graph, retain_graph=create_graph)
++            (dHdq1,) = torch.autograd.grad(H1, [q32], torch.ones_like(H1), create_graph=create_graph, retain_graph=create_graph)
+             p_half = p32 - 0.5 * dt * dHdq1
+ 
+             # Full position: q_{n+1} = q_n + dt * dH/dp(q_n, p_{n+1/2})
+             H2 = H_fn(q32, p_half, u32)
+-            (dHdp,) = torch.autograd.grad(H2.sum(), [p_half], create_graph=create_graph)
++            (dHdp,) = torch.autograd.grad(H2, [p_half], torch.ones_like(H2), create_graph=create_graph)
+             q_next = q32 + dt * dHdp
+ 
+             # Half momentum: p_{n+1} = p_{n+1/2} - (dt/2) * dH/dq(q_{n+1}, p_{n+1/2})
+             H3 = H_fn(q_next, p_half, u32)
+-            (dHdq2,) = torch.autograd.grad(H3.sum(), [q_next], create_graph=create_graph)
++            (dHdq2,) = torch.autograd.grad(H3, [q_next], torch.ones_like(H3), create_graph=create_graph)
+             p_next = p_half - 0.5 * dt * dHdq2
+ 
+     return q_next.to(q.dtype), p_next.to(q.dtype)
+@@ -403,18 +403,18 @@ class SeparableHamiltonianFlow(nn.Module):
+                 # p_{n+1/2} = p_n - (dt/2) * dV/dq(q_n, u)
+                 V1 = self.H_net.V(q32, u32)
+                 (dVdq1,) = torch.autograd.grad(
+-                    V1.sum(), [q32], create_graph=create_graph, retain_graph=create_graph
++                    V1, [q32], torch.ones_like(V1), create_graph=create_graph, retain_graph=create_graph
+                 )
+                 p_half = p32 - 0.5 * dt * dVdq1
+ 
+                 # q_{n+1} = q_n + dt * dK/dp(p_{n+1/2})
+                 K1 = self.H_net.K(p_half / scale.to(p_half.dtype))
+-                (dKdp,) = torch.autograd.grad(K1.sum(), [p_half], create_graph=create_graph)
++                (dKdp,) = torch.autograd.grad(K1, [p_half], torch.ones_like(K1), create_graph=create_graph)
+                 q_next = q32 + dt * dKdp
+ 
+                 # p_{n+1} = p_{n+1/2} - (dt/2) * dV/dq(q_{n+1}, u)
+                 V2 = self.H_net.V(q_next, u32)
+-                (dVdq2,) = torch.autograd.grad(V2.sum(), [q_next], create_graph=create_graph)
++                (dVdq2,) = torch.autograd.grad(V2, [q_next], torch.ones_like(V2), create_graph=create_graph)
+                 p_next = p_half - 0.5 * dt * dVdq2
+ 
+         return q_next.to(q.dtype), p_next.to(q.dtype)
+@@ -459,9 +459,9 @@ class SeparableHamiltonianFlow(nn.Module):
+                 p32 = _ensure_grad(p.float())
+                 u32 = u.float()
+                 V = self.H_net.V(q32, u32)
+-                (dHdq,) = torch.autograd.grad(V.sum(), [q32], create_graph=create_graph)
++                (dHdq,) = torch.autograd.grad(V, [q32], torch.ones_like(V), create_graph=create_graph)
+                 K = self.H_net.K(p32 / scale.to(p32.dtype))
+-                (dHdp,) = torch.autograd.grad(K.sum(), [p32], create_graph=create_graph)
++                (dHdp,) = torch.autograd.grad(K, [p32], torch.ones_like(K), create_graph=create_graph)
+         return dHdq.to(q.dtype), dHdp.to(p.dtype)
+ 
+ 
+@@ -676,7 +676,7 @@ class HamiltonianFlow(nn.Module):
+                 u32 = u.float()
+                 H = self._H_fn(q32, p32, u32)
+                 dHdq, dHdp = torch.autograd.grad(
+-                    H.sum(), [q32, p32], create_graph=create_graph
++                    H, [q32, p32], torch.ones_like(H), create_graph=create_graph
+                 )
+         return dHdq.to(q.dtype), dHdp.to(p.dtype)
+ 

@@ -1,0 +1,43 @@
+# Generic pyproject.toml template — drop into a Python project and fill in the placeholders.
+#
+# Package name convention: use underscores (e.g. my_project), even if the repo
+# name uses dashes (e.g. my-project). Only the importable package name matters here.
+#
+# After filling in the placeholders, install in editable mode:
+#   uv pip install -e ".[dev]"
+#
+# Code and notebooks then import with no sys.path hacks:
+#   from your_project_name import ...
+
+[project]
+name = "least_action_wm"
+version = "0.1.0"
+description = "Least-action planning in a mechanical JEPA world model (SLD cycle 2)."
+requires-python = ">=3.12,<3.13"
+# third_party/ is filled by scripts/setup_third_party.sh (pinned commits + MPS patch).
+dependencies = [
+  "lehami",
+  "stable-worldmodel[train,env,format]",
+  "casadi",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pre-commit>=3.7",
+  "pytest",
+]
+
+[tool.uv.sources]
+lehami = { path = "third_party/LeHami", editable = true }
+stable-worldmodel = { path = "third_party/stable-worldmodel", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long tests (oracle swing-up), run with -m slow"]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
