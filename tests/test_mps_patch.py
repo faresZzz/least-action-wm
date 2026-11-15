@@ -40,3 +40,21 @@ def test_flow_gradients_cpu_vs_mps(make, batch):
     for name in gc:
         rel = ((gc[name] - gm[name]).norm() / (gc[name].norm() + 1e-12)).item()
         assert rel < 1e-4, f"{name}: relative error {rel:.1e}"
+
+
+def test_check_catches_the_unpatched_gradient():
+    """Negative case: the same CPU/MPS comparison on the unpatched form grad(V.sum()) must exceed the threshold."""
+    torch.manual_seed(0)
+    mlp = torch.nn.Sequential(torch.nn.Linear(16, 256), torch.nn.Tanh(), torch.nn.Linear(256, 1, bias=False))
+
+    def grad(dev, x):
+        x = x.to(dev).requires_grad_()
+        (g,) = torch.autograd.grad(copy.deepcopy(mlp).to(dev)(x).sum(), [x], create_graph=True)
+        return g.detach().cpu()
+
+    x = torch.randn(64, 16)
+    gc, gm = grad("cpu", x), grad("mps", x)
+    rel = ((gc - gm).norm() / gc.norm()).item()
+    if rel < 1e-4:
+        pytest.skip("this torch no longer has the MPS .sum() bug: the patch may be dropped")
+    assert rel >= 1e-4
