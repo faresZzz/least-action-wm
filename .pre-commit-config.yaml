@@ -1,6 +1,7 @@
 # Mirrors the convention already used in the public GPT-2_from_scratch repo:
 # nb-clean strips notebook outputs so they never enter version control.
 # Install once per repo:  uv pip install pre-commit && pre-commit install
+exclude: ^docs/vendor/  # vendored libraries stay byte-identical to upstream
 repos:
   - repo: https://github.com/srstevenson/nb-clean
     rev: "4.0.1"

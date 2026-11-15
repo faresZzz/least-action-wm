@@ -31,6 +31,7 @@ src/least_action_wm/
 patches/      Apple-silicon fix for LeHami (MPS autograd + contiguity)
 scripts/      setup_third_party.sh: pinned clones + patch
 JOURNAL.md    dated changes to the protocol
+docs/         project page (sld.html, figures; vendor: KaTeX MIT, d3 ISC)
 ```
 
 ## Usage
@@ -47,6 +48,8 @@ pytest -q -m slow              # long tests
 ```
 
 Pinned commits: LeHami `f76f65f`, stable-worldmodel `21446f1`, le-wm `8edfeb3`.
+
+Project page: serve `docs/` (e.g. `python3 -m http.server -d docs`) and open `sld.html`.
 
 ## Results
 

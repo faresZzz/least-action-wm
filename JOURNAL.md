@@ -12,3 +12,8 @@ Chaque modification du protocole (et chaque valeur gelée) est datée ici. Le pr
 - `.gitignore` : `models/` et `data/` ancrés à la racine (`/models/`, `/data/`), sinon les sous-paquets
   `least_action_wm.models` et `least_action_wm.data` seraient ignorés.
 - Aucun changement au protocole.
+
+## 2026-11-15 — page de présentation déplacée
+
+- `sld.html` et ses figures `sld-*.js` passent de `PhD_World_Models_JEPA/pages_projet/` à `docs/` ; `commun.css`,
+  KaTeX, d3 et `preparer_artifact.py` y sont COPIÉS (la page CTE garde les originaux). Republier : voir `docs/README.md`.

@@ -82,3 +82,4 @@ GEMINI.md
 /outputs/
 /swm_home/
 *.egg-info/
+/docs/_artifact/
