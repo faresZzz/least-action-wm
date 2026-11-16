@@ -1,6 +1,6 @@
 # Lancer sur Modal (GPU loué)
 
-État au 16 novembre 2026 : client installé, compte relié (profil `fareszzz`), test CPU réussi. Le lanceur d'entraînement
+État au 16 novembre 2026 : client installé, compte relié (profil `fareszzz`), test CPU et test GPU T4 réussis (Tesla T4, 15 Go). Le lanceur d'entraînement
 J0/J1 reste à écrire (tâche 10) ; cette note dit sur quoi il peut s'appuyer.
 
 ## Prérequis (déjà faits)
