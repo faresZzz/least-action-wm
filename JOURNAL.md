@@ -136,3 +136,63 @@ Script `scripts/task6_oracle.py`, tableau complet dans `reports/task6_oracle.md`
   « tenu » ; niveaux de budget ¼, 1, 4 (inchangés) ; seuil de R² 0,5 (inchangé). **Pas gelées** : le plancher de σ (le
   protocole ne donne aucune valeur de départ : trou signalé, à fixer à la tâche 7 quand σ est mesuré sur un modèle) et la
   répartition du CEM (tâche 8, même procédure que la règle 1).
+
+## 2026-11-16 — tâche 7 : règles écrites AVANT toute mesure sur un modèle
+
+Écrites avant d'avoir encodé une seule image avec un modèle, même de fumée. Les modèles de fumée (200 pas, graine 0,
+jeu « pendule faible ») servent à vérifier le code ; aucun de leurs chiffres n'est un résultat ni ne fige une valeur.
+
+- **Plancher σ_min (trou de la tâche 6, fermé ici par une règle).** σ_i est l'écart type de la coordonnée i des
+  grandeurs du coût, mesuré une fois par modèle sur 2 000 instants tirés des épisodes d'entraînement (graine 0), chacun avec les images qui le précèdent autant que le modèle en demande.
+  **σ_min = 0,1 × médiane des σ_i du modèle**, toutes coordonnées du coût confondues. Raison : une coordonnée qui varie
+  dix fois moins que la coordonnée typique porte surtout du bruit, et sans plancher son poids 1/σ² dans J croît sans
+  limite ; le plancher est relatif, et non absolu, parce que les échelles des latents diffèrent d'un modèle à l'autre
+  (c'est la raison d'être de la normalisation). C'est la règle, donc la formule, qui est fixée ; le nombre se calcule à
+  chaque chargement d'un modèle. **Contrôle écrit d'avance** : on rapporte la part des coordonnées plafonnées, par bloc
+  (q et p pour LeHami, z et Δz pour LeWM). Si plus de 25 % des coordonnées d'un bloc sont plafonnées sur un modèle
+  entraîné (J0), la règle revient ici, datée, avant toute évaluation ; elle ne change pas en silence.
+- **Grandeurs du coût de chaque modèle.** LeHami : (q_H, p_H), le but étant l'ancre de 4 images du pendule immobile en
+  haut (p du but vient du gabarit de LeHami, nul sur une image fixe). LeWM (b0s, b3f) : (z_H, z_H − z_{H−1}), le but
+  étant le clip de 3 images immobiles en haut. Le protocole dit « les différences entre latents voisins » ; on n'en
+  garde qu'une, la plus récente, pour que la moitié des coordonnées porte la position et l'autre la vitesse, comme q et p
+  chez LeHami. Poids de la vitesse : 1 après normalisation par σ (le protocole le mesure en J0).
+- **Sonde non linéaire** (gramien et fidélité) : un MLP (2 couches cachées de 128, tanh) de l'état complet (q, p pour
+  LeHami ; les 3 latents du contexte pour LeWM) vers (sin θ, cos θ, ω/ω₀), angle lu par atan2. Entraînée sur 80 % des
+  2 000 instants, erreur rapportée sur les 20 % restants (angle en rad, ω en rad/s).
+- **Gramien physique** : J_k = ∂(θ_H, ω_H/ω₀)/∂u_k pour chaque bloc k de 3 images, W_H = Σ_k J_k J_kᵀ (2 × 2). Oracle :
+  même calcul sur la vraie physique, sans sonde. On rapporte λ_min, λ_max et la trace de W_H, et leur rapport à l'oracle.
+- **Fidélité des sensibilités** : pour chaque âge a = N − 1 − k du bloc, cosinus entre J_k du modèle et J_k de l'oracle,
+  et rapport de leurs normes, sur les mêmes suites de couples.
+- **Contraction** : (1/n) log |det| de la jacobienne d'un pas latent (slogdet en float64), le long du déroulé, au couple
+  réellement joué. LeHami : (q, p) → (q', p'), n = 64. LeWM : les deux nombres de l'annexe E de LeHami, « full » (carte
+  du contexte, n = 3 × 64) et « newest » (∂z_{t+1}/∂z_t, n = 64), jamais l'un sans l'autre.
+- **Suites de couples communes à tous les modèles** (pour la fumée) : départ en bas au repos, après les 5 images
+  libres ; plan nul, un plan tiré au hasard dans les bornes (graine 0), et à H = 42 le plan optimal de CasADi. Horizons
+  9, 21, 42 et 81. La grille complète du protocole (20 départs, tous les 3 images de 9 à 81, fenêtre d'une période)
+  attend les vrais modèles de J1.
+- **Écart relevé, pas tranché (trou)** : le protocole dit que a0q et b0s ont « les mêmes 8 pas de déroulé supervisés »,
+  mais la configuration a0q de LeHami porte `num_preds: 13` (b0s : 8, b3f : 10). À trancher avec les configurations de
+  J0 et J1 (tâche 10), avant tout entraînement complet. Les modèles de fumée gardent les configurations de LeHami telles
+  quelles.
+
+## 2026-11-16 — tâche 7 : fait (fumée seulement)
+
+- `models/dynamics.py` : adaptateur `LatentModel` pour a0q, b0s et b3f, par le code de LeHami lui-même (encodage,
+  gabarit de l'impulsion, `latent_rollout`). Contexte : 4 images pour a0q, 3 images et 2 couples passés pour b0s,
+  5 images et 3 couples passés pour b3f (fenêtre de 3 images, retard 1). Grandeurs du coût, σ et son plancher, état
+  complet pour la sonde, jacobienne d'un pas. `metrics/sensitivity.py` : sonde, gramien physique, fidélité, contraction.
+- **Écart trouvé et corrigé** : le planificateur de LeHami dessine la tige avec L_max = 1,4 m (son jeu à plusieurs
+  longueurs) ; notre jeu la dessine avec L_max = 1 m. Avec son rendu, le modèle aurait planifié sur des images jamais vues.
+  L'adaptateur dessine comme `data/make_dataset.py` ; `tests/test_dynamics.py` compare au jeu, image par image.
+- **Défaut évité** : un contexte construit avec une image de trop peu prenait silencieusement des latents à la fin
+  (index négatif). L'adaptateur refuse maintenant ; le test le prouve dans les deux sens.
+- **Note de test** : à poids aléatoires, LeWM ignore les couples (couches AdaLN initialisées à zéro), donc un test de
+  gradient y passerait même cassé. Les tests donnent une valeur aux poids nuls, et vérifient que le coût dépend bien
+  des couples avant de comparer les gradients.
+- Modèles de fumée (200 pas, graine 0, `scripts/task7_train_smoke.py`, environ 7 min chacun sur le Mac) ; mesures
+  `scripts/task7_smoke.py` → `reports/task7_smoke.md`. Débogage seulement, rien n'est rapporté. Ce qui est vérifié : les
+  trois instruments tournent sur un vrai point de sauvegarde ; le pas de LeHami garde le volume à 10⁻⁹ près (contrôle
+  de construction, pas un résultat) ; aucune coordonnée plafonnée par σ_min sur les trois modèles de fumée.
+- **Pas fait ici** : le prix du pompage (gᵀWg / ‖g‖²) et la grille complète du gramien (20 départs, tous les 3 images,
+  fenêtre d'une période), qui attendent les vrais modèles de J1 ; un `past` par épisode quand on planifiera plusieurs
+  épisodes LeWM en un lot (raccourci noté dans `models/dynamics.py`).
