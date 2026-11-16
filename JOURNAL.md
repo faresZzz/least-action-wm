@@ -293,3 +293,30 @@ environ 25 min sur le Mac. Règle 5 appliquée telle qu'écrite.
 - **À évaluer (pas adopté, règle 26)** : au budget ¼, le gradient à 5 départs et (20, 6) tient plus que le gradient
   gelé au budget 1 (8 départs, (50, 15)). La règle 1 n'avait pas essayé d'autres nombres de départs. Le gelé du budget 1
   reste tel quel ; seul Captain peut le rouvrir.
+
+## 2026-11-16 — tâche 8 (suite) : vérification du gradient au budget 1, règle écrite AVANT le calcul
+
+Captain a demandé de vérifier le point « à évaluer » (16/11, 10 h 52) : la règle 1 a réglé le pas et les itérations
+du gradient à 8 départs, sans essayer d'autres nombres de départs.
+
+- **Règle 6** : gradient Adam pas 0,2, budget 1 (1 200 puis 360 déroulés par décision), départs ∈ {4 ; 5 ; 8 ; 10 ;
+  20 ; 40}, itérations (100, 30), (80, 24), (50, 15), (40, 12), (20, 6), (10, 3). Forme « échéance », λ = 0,1, sans
+  bruit, 4 horizons × 20 départs, **deux graines du planificateur (0 et 1)**, pour voir si un écart de quelques
+  épisodes dépasse le bruit du tirage.
+- **Lecture** : tenu sur les 160 épisodes. Le gelé (8 départs, (50, 15)) n'est remplacé que si une autre répartition
+  tient plus à chacune des deux graines ; sinon, l'écart est mis sur le compte du tirage et le gelé reste. Égalité :
+  le moins d'itérations. Le résultat est une recommandation à Captain : seul Captain change une décision gelée.
+
+## 2026-11-16 — tâche 8 (suite) : résultat de la règle 6, le gelé du budget 1 reste
+
+`scripts/task8_cem.py gradient`, tableau ajouté à `reports/task8_cem.md`, 12 conditions, environ 10 min.
+
+- **Aucune répartition ne bat le gelé aux deux graines.** Tenu sur 160 épisodes (graine 0 + graine 1) : 8 départs
+  (50, 15) 58 + 57 = 115 ; 10 départs 55 + 59 = 114 ; 5 départs 56 + 57 = 113 ; 20 départs 57 + 56 = 113 ; 4 départs
+  54 + 54 = 108 ; 40 départs 47 + 52 = 99. Le gelé (graine 0 : 58, comme aux tâches 6 et 8) reste en tête du total.
+- **Le bruit du tirage vaut quelques épisodes** : la même répartition change jusqu'à 4 épisodes sur 80 d'une graine à
+  l'autre. Les 61/80 du budget ¼ (5 départs, (20, 6), graine 0) tombent dans ce bruit : le point « à évaluer » est
+  fermé, sans changement. Seuls les extrêmes se distinguent : 40 départs × (10, 3) itérations, trop peu de descente,
+  est nettement moins bon (99/160).
+- **À retenir pour la facture de J1** : un écart de moins d'environ 5 épisodes sur 80 entre deux planificateurs ou deux
+  budgets ne se lit pas sur une seule graine du planificateur.

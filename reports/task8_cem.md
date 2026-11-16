@@ -49,3 +49,20 @@ Règles : JOURNAL.md, 16/11, tâche 8. Forme « échéance », λ = 0,1, sans br
 **Règle 5, retenu au budget ¼ : CEM 30 candidats, 3 élites, itérations (10, 3).**
 **Règle 5, retenu au budget 4 : gradient 40 départs, itérations (40, 12).**
 **Règle 5, retenu au budget 4 : CEM 480 candidats, 48 élites, itérations (10, 3).**
+
+## Règle 6 : gradient au budget 1, départs contre itérations, graines 0 et 1
+
+| Planificateur | Graine | Tenu H = 9 | Tenu H = 21 | Tenu H = 42 | Tenu H = 81 | Tenu /80 | Levé /80 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| gradient 4 départs, itérations (100, 30) | 0 | 0/20 | 14/20 | 20/20 | 20/20 | 54 | 54 |
+| gradient 5 départs, itérations (80, 24) | 0 | 0/20 | 16/20 | 20/20 | 20/20 | 56 | 57 |
+| gradient 8 départs, itérations (50, 15) | 0 | 0/20 | 18/20 | 20/20 | 20/20 | 58 | 58 |
+| gradient 10 départs, itérations (40, 12) | 0 | 0/20 | 15/20 | 20/20 | 20/20 | 55 | 56 |
+| gradient 20 départs, itérations (20, 6) | 0 | 2/20 | 15/20 | 20/20 | 20/20 | 57 | 58 |
+| gradient 40 départs, itérations (10, 3) | 0 | 1/20 | 6/20 | 20/20 | 20/20 | 47 | 49 |
+| gradient 4 départs, itérations (100, 30) | 1 | 0/20 | 14/20 | 20/20 | 20/20 | 54 | 55 |
+| gradient 5 départs, itérations (80, 24) | 1 | 0/20 | 17/20 | 20/20 | 20/20 | 57 | 58 |
+| gradient 8 départs, itérations (50, 15) | 1 | 0/20 | 17/20 | 20/20 | 20/20 | 57 | 57 |
+| gradient 10 départs, itérations (40, 12) | 1 | 3/20 | 16/20 | 20/20 | 20/20 | 59 | 59 |
+| gradient 20 départs, itérations (20, 6) | 1 | 1/20 | 15/20 | 20/20 | 20/20 | 56 | 58 |
+| gradient 40 départs, itérations (10, 3) | 1 | 0/20 | 12/20 | 20/20 | 20/20 | 52 | 52 |

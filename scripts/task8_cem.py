@@ -136,6 +136,26 @@ def levels():
     print("\n".join(rep))
 
 
+GD_BUDGET1 = [dict(gd(s, 400), plan_seed=seed) for seed in (0, 1) for s in (4, 5, 8, 10, 20, 40)]  # rule 6
+
+
+def gd_check():
+    """Rule 6: the gradient's split between starts and iterations at budget 1, two planner seeds."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    conds = {name(g): [dict(H=H, **FROZEN, **g) for H in HORIZONS] for g in GD_BUDGET1}
+    res = sweep([c for cs in conds.values() for c in cs])
+    rep = ["", "## Règle 6 : gradient au budget 1, départs contre itérations, graines 0 et 1", "",
+           "| Planificateur | Graine | " + " | ".join(f"Tenu H = {H}" for H in HORIZONS) + " | Tenu /80 | Levé /80 |",
+           "| --- " * 8 + "|"]
+    for g in GD_BUDGET1:
+        cs = conds[name(g)]
+        rep.append(f"| {label(g)} | {g['plan_seed']} | " + " | ".join(f"{count(res, [c])}/20" for c in cs) +
+                   f" | {count(res, cs)} | {count(res, cs, 'lifted')} |")
+    with open(REPORT, "a") as f:
+        f.write("\n".join(rep) + "\n")
+    print("\n".join(rep))
+
+
 if __name__ == "__main__":
     import sys
-    levels() if sys.argv[1:] == ["niveaux"] else main()
+    {"niveaux": levels, "gradient": gd_check}.get(sys.argv[1] if sys.argv[1:] else "", main)()
