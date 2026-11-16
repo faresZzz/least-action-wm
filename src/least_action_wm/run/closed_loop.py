@@ -12,6 +12,7 @@ import torch
 
 from least_action_wm.envs.pendulum import G, rollout_torch, simulate
 from least_action_wm.planning.cost import effort_cost, expand_blocks, goal_cost
+from least_action_wm.planning.cem import plan_cem
 from least_action_wm.planning.gd import plan_gd
 
 W0 = math.sqrt(G)
@@ -57,8 +58,12 @@ def objective(states, H, shape, lam, n_starts):
 
 
 def run(H, *, shape="fixed", lam=0.1, lr=0.4, iters=(100, 30), optimizer="adam", noise=0.0, starts=None,
-        n_starts=8, plan_seed=0, noise_seed=1, n_frames=EPISODE):
-    """Returns states (E, n_frames + 1, 2) from the first decision on, and torques (E, n_frames)."""
+        n_starts=8, plan_seed=0, noise_seed=1, n_frames=EPISODE, planner="gd", samples=300, elites=30, budget=None):
+    """Returns states (E, n_frames + 1, 2) from the first decision on, and torques (E, n_frames).
+
+    planner "cem" uses `samples`, `elites` and `iters` (first decision, next ones); `budget` (planning.budget.Budget)
+    accumulates the predictor steps of all decisions and episodes.
+    """
     starts = start_states() if starts is None else np.asarray(starts, float)
     E = len(starts)
     # 5 free frames (zero torque) form the first state, as the model needs a clip before deciding
@@ -73,9 +78,14 @@ def run(H, *, shape="fixed", lam=0.1, lr=0.4, iters=(100, 30), optimizer="adam",
             h = horizon_at(shape, H, t)
             seen = S[:, t].copy()
             seen[:, 0] += noise * rng.standard_normal(E)
-            prev, _, _ = plan_gd(objective(seen, h, shape, lam, n_starts), h // HOLD, U_MAX, prev=prev,
-                                 n_starts=n_starts, iters=iters[k > 0], lr=lr, generator=gen, n_episodes=E,
-                                 optimizer=optimizer)
+            obj = objective(seen, h, shape, lam, samples if planner == "cem" else n_starts)
+            obj = budget.wrap(obj, h) if budget else obj
+            if planner == "cem":
+                prev, _, _ = plan_cem(obj, h // HOLD, U_MAX, prev=prev, samples=samples, iters=iters[k > 0],
+                                      elites=elites, generator=gen, n_episodes=E)
+            else:
+                prev, _, _ = plan_gd(obj, h // HOLD, U_MAX, prev=prev, n_starts=n_starts, iters=iters[k > 0], lr=lr,
+                                     generator=gen, n_episodes=E, optimizer=optimizer)
             n = min(REPLAN, n_frames - t)
             U[:, t:t + n] = expand_blocks(prev, n).numpy()
             for e in range(E):

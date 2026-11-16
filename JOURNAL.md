@@ -196,3 +196,57 @@ jeu « pendule faible ») servent à vérifier le code ; aucun de leurs chiffres
 - **Pas fait ici** : le prix du pompage (gᵀWg / ‖g‖²) et la grille complète du gramien (20 départs, tous les 3 images,
   fenêtre d'une période), qui attendent les vrais modèles de J1 ; un `past` par épisode quand on planifiera plusieurs
   épisodes LeWM en un lot (raccourci noté dans `models/dynamics.py`).
+
+## 2026-11-16 — tâche 8 : règles écrites AVANT tout réglage du CEM
+
+Écrites le 16/11 vers 10 h (heure de Captain), avant le premier épisode en boucle fermée avec le CEM. Tout se juge sur
+l'oracle (latent = (sin θ, cos θ, ω/ω₀), σ = 1), avec l'épisode, la forme « échéance » et λ = 0,1 gelés à la tâche 6.
+
+- **Le CEM** (`planning/cem.py`) suit `CEMSolver.solve` de stable-worldmodel (commit 21446f1) : candidats gaussiens
+  autour de la moyenne, la moyenne forcée en candidat 0, élites prises par rang sans poids, moyenne et écart type
+  (de population) réestimés sur les élites, nombre d'itérations fixe, plan rendu = moyenne des élites, écart type remis
+  à zéro à chaque décision, moyenne de départ = plan précédent décalé de 2 blocs. Repris du portage de LeHami
+  (`cem_plan`), car la bibliothèque travaille sur des actions normalisées : écart type de départ u_max / 2 = 2 N·m,
+  candidats coupés dans [−u_max, u_max]. Mêmes blocs de 3 images, même coût que le gradient.
+- **Compteur** (`planning/budget.py`) : unité = pas de prédicteur évalué, un pas de rétropropagation compte deux
+  (protocole). Il compte ce qui tourne vraiment : le gradient paie aussi l'évaluation finale de ses 8 départs (8 × H
+  pas, soit 0,7 % de plus que la formule du protocole à la 1ʳᵉ décision et 2,2 % aux suivantes), que la formule laisse
+  de côté ; le CEM équitable suit la formule.
+- **Budget équitable par décision** : 3 × 8 × (itérations du gradient) déroulés de H images, soit 1 200 déroulés à la
+  1ʳᵉ décision et 360 aux suivantes (itérations gelées (50, 15)). Avec un nombre de candidats fixe P, les itérations
+  valent (1 200 / P, 360 / P) : P doit diviser 120.
+- **Grille** : P ∈ {12 ; 24 ; 40 ; 60 ; 120}, soit itérations (100, 30), (50, 15), (30, 9), (20, 6), (10, 3).
+  Élites : 10 % des candidats (le rapport de LeHami et de la bibliothèque, 30 sur 300), arrondi, au moins 2 :
+  2, 2, 4, 6, 12.
+- **Règle 4, répartition du CEM** (même procédure que la règle 1) : forme « échéance », λ = 0,1, sans bruit, 4 horizons
+  × 20 départs, graine du planificateur 0. On garde la répartition qui a le plus d'épisodes « tenu » sur les 80.
+  Égalité : le moins d'itérations (le plus de candidats, qui se calculent en parallèle sur la carte).
+- **Mesuré pour information, sans rien régler** : le CEM de référence de LeHami (300 candidats, 30 itérations,
+  30 élites, 7,5 fois le budget de la 1ʳᵉ décision et 25 fois celui des suivantes), mêmes conditions ; et le compte de
+  pas réel par épisode pour le gradient gelé et le CEM retenu.
+- **Pas réglé ici (trou)** : la répartition aux niveaux de budget ¼ et 4, pour le gradient (départs ou itérations ?)
+  comme pour le CEM. Le protocole ne la fixe pas ; à décider avec la facture, avant J1.
+
+## 2026-11-16 — tâche 8 : résultats et valeur gelée
+
+Script `scripts/task8_cem.py`, tableau dans `reports/task8_cem.md`, épisodes bruts dans `runs/task8/` (ignoré). 28
+conditions de 20 épisodes, environ 25 min sur le Mac. Règle 4 appliquée telle qu'écrite.
+
+- **Règle 4, CEM équitable : 120 candidats, 12 élites, itérations (10, 3)** (tenu 53/80, à égalité avec 60 candidats ;
+  départagé par le moins d'itérations). Les cinq répartitions tiennent entre 44 et 53 sur 80 : moins de candidats et plus
+  d'itérations fait moins bien (12 candidats : 44), au-delà de 60 candidats rien ne change.
+- **Gradient gelé, rejoué avec le compteur** : tenu 58/80, comme à la tâche 6 (contrôle de reproduction). Au même budget,
+  le gradient tient 5 épisodes de plus que le meilleur CEM, tous à H = 21 (18/20 contre 13/20) ; à 42 et 81, les deux
+  tiennent 20/20.
+- **CEM de référence de LeHami** (300, 30, 30 ; 18 fois plus de pas par épisode à H = 42) : tenu 53/80, exactement comme
+  le CEM équitable retenu. Sur l'oracle, plus de calcul n'achète pas de succès au CEM ; il achète de l'économie.
+- **Effort médian des levés** (N²·m²·s, H = 21 / 42 / 81) : gradient 56,4 / 30,4 / 44,9 ; CEM équitable 41,0 / 30,9 /
+  27,1 ; CEM de référence 41,0 / 26,4 / 20,2 (l'optimum : 23,9 à 42 images, 11,27 à 81, au départ en bas). À long
+  horizon, le CEM lève le pendule avec moins d'effort que le gradient : constat sur l'oracle seulement, pas un résultat.
+- **H = 9** : les CEM à peu de candidats tiennent quelques épisodes (2 et 4 sur 20) là où le gradient et les autres
+  n'en tiennent aucun ; la forme « échéance » reste faible à cet horizon (tâche 6).
+- **Compteur** : à H = 42, 1,35 × 10⁵ pas par épisode pour tout CEM équitable, 1,37 × 10⁵ pour le gradient (son
+  évaluation finale), 2,48 × 10⁶ pour la référence. Les secondes du Mac (un cœur) sont indicatives ; la facture se lira
+  en secondes de GPU (J1).
+- **Valeur gelée avant tout modèle appris** : CEM équitable 120 candidats, 12 élites, (10, 3) itérations au budget 1.
+  **Reste ouvert** : la répartition aux budgets ¼ et 4 (gradient et CEM), voir la règle ci-dessus.
