@@ -596,3 +596,31 @@ dans son dossier ; une mesure par carte, première époque comprise (démarrage 
   1,100 ± 0,000).
 - **Après** : points rapatriés (`runs/modal/checkpoints/`, caches dans `runs/modal_spt/`, non suivis), Volume supprimé,
   aucune app ni conteneur en cours. Coût total de J0 ≈ 8,3 $ (plus ≈ 1,5 $ d'essais et de chronométrage dans la journée).
+
+## 2026-11-17 — analyse de J0 (demande de Captain, 16/11, 23 h 37)
+
+Analyse complète dans `reports/j0_analyse.md` (16 constats, 5 ouverts), scripts dans `reports/j0_analyse/`, relecture
+indépendante (Codex, fichiers seuls, 12 constats, tous repris) dans `reports/j0_analyse/codex/relecture.txt`. Aucun GPU.
+
+- **Statut de la porte** : condition des tables satisfaite (12/12 dans la fenêtre imprimée ; 11/12 sur les graines brutes
+  du papier avec l'écart type d'échantillon). Condition du devis : pas faite. La porte de J0 reste ouverte jusqu'au devis.
+- **Au-delà des 12 chiffres** : sur les mêmes 50 épisodes, nos succès suivent ceux de chaque graine du papier
+  (corrélation 0,56) au moins autant que ses graines entre elles (0,47). Notre LeHami planifie un peu mieux que le papier
+  (au-dessus de ses 3 graines dans 5 cases sur 6), cause inconnue, une seule graine.
+- **Défaut trouvé et corrigé** : les sorties de `run_eval.py` (sondes et déroulé à chaque pas k) s'écrivent dans
+  `third_party/LeHami/.../results/`, qui ne sortait pas du conteneur Modal : les mesures du déroulé de nos vrais points
+  (premier risque du protocole) sont perdues. Les fichiers locaux du même nom venaient de la fumée du 16/11 à 14 h 41
+  (rangés dans `runs/j0_smoke/lehami_results_fumee/`) ; lus d'abord comme ceux de J0, ils donnaient un déroulé aberrant.
+  `evaluate_j0.py` garde maintenant les sorties de chaque modèle dès qu'elles existent, même si une étape suivante échoue
+  (`keep_results`), et vide `results/<exp>` avant d'évaluer en échouant s'il reste quelque chose (`fresh_results` :
+  `run_eval.py` reprend une sonde en cache sans vérifier de quel point elle vient). Tests dans les deux sens, dont la
+  chaîne complète avec une coupure simulée ; suite complète 104/104.
+- **Reste à mesurer sur les vrais points de J0, avant J1** : déroulé jusqu'à 76 pas avec le R² de la position latente
+  (seuil 0,5), erreur à un pas selon la vitesse et l'angle, part des coordonnées plafonnées du coût (règle de la tâche 7),
+  poids de la vitesse dans le coût de LeWM ; gramien et fidélité des sensibilités. Mac (long) ou ≈ 1 $ sur L40S : choix
+  de Captain.
+- **Pour le devis de J1** : 1,2 h (a0q) et 1,4 h (b0s) par entraînement sur L40S, soit ≈ 2,7 $ et 3,3 $ ; 10
+  entraînements a0q et b0s ≈ 30 $, avant b3f et l'évaluation. Couper les époques : à évaluer, pas adopté (LeWM progresse
+  encore à l'époque 35).
+- Page SLD mise à jour (section « Les résultats, à leur place », 3 figures : carte des 24 cases, carte des 50 épisodes,
+  courbes), republiée en version 17.

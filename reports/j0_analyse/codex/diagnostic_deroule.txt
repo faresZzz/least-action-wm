@@ -1,0 +1,25 @@
+Réponse finale de Codex (journal complet non gardé). Session :  01a1e6bc-563c-7d71-b342-8fb1f1d08de9
+**La cause principale est un mélange d’artefacts : les déroulés locaux évaluent les checkpoints smoke, tandis que les tables réussies proviennent des checkpoints complets de Modal.**
+
+Les chemins ci-dessous sont relatifs au dépôt ; `E` désigne `third_party/LeHami/lehami/experiments`.
+
+1. **Résultats locaux smoke comparés aux résultats Modal — certitude très élevée.**
+   `E/results/j0_a0q_s0/summary.json:3` et `j0_b0s_s0/summary.json:3` déclarent explicitement un checkpoint sous **`runs/j0_smoke/home/checkpoints/`**. À l’inverse, `runs/j0_eval/eval.log:2` et `:168` évaluent `/vol/checkpoints/.../best.ckpt`.
+
+   La différence existe aussi entre les deux CSV de capacité : `E/results/j0_capacity_probes.csv:3` et `:15` donnent **1,046 et 1,029 rad**, contre **0,253 et 0,0138 rad** dans `runs/j0_eval/capacity_probes.csv:3` et `:15`. Ce ne sont donc pas les résultats d’une même évaluation.
+
+   Le mécanisme est visible : `src/least_action_wm/run/evaluate_j0.py:158` copie seulement le CSV de capacité dans le dossier de travail. `scripts/modal_train.py:123` sauvegarde ce dossier sur le volume, sans les sorties détaillées écrites ailleurs, dans `E/results/`. Les fichiers locaux smoke y restent présents.
+
+2. **Échelle latente minuscule des artefacts smoke — explication très probable des symptômes.**
+   Lecture des NPZ : dispersion moyenne des caractéristiques d’entraînement ≈ **0,0016 pour a0q**, **0,0024 pour b0s**. Une ridge non standardisée avec `alpha=1` devient fortement régularisée à cette échelle ; un kNN peut néanmoins préserver une excellente lecture locale. Cela explique pourquoi le bon kNN ne valide pas la provenance des checkpoints.
+
+   Les deux scripts utilisent bien **`Ridge(alpha=1, fit_intercept=True)` sans standardisation** : `E/src/run_eval.py:946`, `E/src/fit_capacity_probes.py:79`. La collecte est commune (`run_eval.py:865`, `dump_probe_fit_scatter.py:196`). Différence réelle : capacité sur les images 1–79, déroulé standard sur une ancre par épisode (`run_eval.py:1211`, `:1416`).
+
+3. **Cache de sondes insuffisamment identifié — risque certain, implication actuelle non démontrée.**
+   `E/src/run_eval.py:2449` vérifie dimensions et nombre de cibles, mais aucune empreinte du checkpoint. Réutiliser `j0_a0q_s0` avec un autre checkpoint peut conserver une ancienne sonde. Le journal Modal indique toutefois un entraînement des sondes, pas leur réutilisation.
+
+**Pistes vérifiées :** aucune incohérence évidente d’actions. Lecture brute de `action` (`run_eval.py:656`), transition depuis `a+k−1` (`:1236`), fenêtre LeWM correspondante (`:1428`) ; mêmes conventions dans le planificateur (`plan_pendulum_swingup.py:399`, `:467`). Chargement depuis la config adjacente et contrôle des clés (`run_eval.py:205–230`). Notre entraînement appelle celui de LeHami (`src/least_action_wm/run/train.py:78`).
+
+**Test CPU proposé, non lancé :** charger séparément les checkpoints smoke et Modal avec `load_model(..., "cpu")` ; prendre les trois premiers épisodes test, seulement six images chacun ; appeler directement `evaluate_rollout` ou `evaluate_rollout_lewm`, horizon 2, sondes `{}`, sans écriture. Comparer latents k=0 et k=1 aux trois premières lignes des NPZ existants. Une concordance avec smoke tranche leur provenance ; comparer aussi au `latent_rollout` du planificateur avec les mêmes actions. Aucun ajustement de sonde ; budget plafonné à cinq minutes.
+
+**NON VÉRIFIÉ :** déroulés des checkpoints Modal complets, identité exacte du code ayant produit les CSV du papier. L’absence de `mlp_gt` prouve une différence de schéma, pas une modification des dynamiques. Aucun fichier modifié, aucun entraînement lancé.

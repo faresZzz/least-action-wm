@@ -82,6 +82,29 @@ def prepare_home(home, dataset):
     return home
 
 
+def fresh_results(results=None):
+    """Remove LeHami's results/<exp> of our J0 exps before evaluating. run_eval.py reuses a cached probe.pkl whose only
+    check is the input size (run_eval.py, _load_cached_probe), so a probe fitted on other checkpoints of the same
+    model (the smoke ones, 16/11) would be read silently. Fails loudly if anything is left."""
+    results = Path(results or RESULTS)
+    for e in EXP.values():
+        shutil.rmtree(results / e, ignore_errors=True)
+        if (results / e).exists():
+            raise RuntimeError(f"could not clear {results / e}: a stale probe could be reused")
+
+
+def keep_results(work, arm, results=None):
+    """Copy LeHami's outputs for one model (probe and rollout metrics at every step k, latents, probes) next to the gate
+    report, replacing any older copy. They are written under LeHami's results/, which never leaves the Modal container:
+    in J0 (16/11) only the capacity CSV came back, and the rollout measures of the real checkpoints were lost."""
+    src, dst = Path(results or RESULTS) / EXP[arm], Path(work) / "results" / EXP[arm]
+    if not src.exists():
+        return False
+    shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(src, dst)
+    return True
+
+
 def run(cmd, home, log):
     env = dict(os.environ, STABLEWM_HOME=str(home))
     with open(log, "a") as f:
@@ -151,9 +174,13 @@ def evaluate(ckpts, dataset, work, device="cuda", n_eval=50, planner_seeds=3, ce
     work = Path(work)
     home = prepare_home(work / "home", dataset)
     log = work / "eval.log"
+    fresh_results()
     for arm, ckpt in ckpts.items():
-        for cmd in eval_commands(arm, ckpt, device):
-            run(cmd, home, log)
+        try:  # keep each model's outputs as soon as they exist, even if a later step fails
+            for cmd in eval_commands(arm, ckpt, device):
+                run(cmd, home, log)
+        finally:
+            keep_results(work, arm)
     run(probes_command(), home, log)
     shutil.copy2(RESULTS / "j0_capacity_probes.csv", work / "capacity_probes.csv")
     t2 = {}

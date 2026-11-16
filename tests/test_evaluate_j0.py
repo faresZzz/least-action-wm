@@ -90,3 +90,60 @@ def test_plan_command_matches_lehamis_runner():
                  "--planner-seeds 3", "--success-at target", "--dataset /h/pendulum_swingup.h5", "--goal-offset 30"):
         assert part in joined, part
     assert "--replan" in cmd and "--replan" not in ev.plan_command("a0q", "/c", 30, "/h", "/o")
+
+
+# ---------- J0 analysis (17/11): the rollout outputs of the real checkpoints never left Modal ----------
+
+def fake_results(root, text="smoke", files=("probe.pkl", "rollout_metrics.csv", "probe_metrics.csv", "summary.json")):
+    for e in ev.EXP.values():
+        (root / e).mkdir(parents=True, exist_ok=True)
+        for f in files:
+            (root / e / f).write_text(text)
+    return root
+
+
+def no_stale_probe(clean, tmp_path):
+    res = fake_results(tmp_path / "results")
+    clean(res)
+    return not any((res / e / "probe.pkl").exists() for e in ev.EXP.values())
+
+
+def test_fresh_results_leaves_no_cached_probe(tmp_path):
+    assert no_stale_probe(ev.fresh_results, tmp_path / "ok")
+
+    def summary_only(results):  # broken on purpose: clears the report but keeps the cached probes run_eval reuses
+        for e in ev.EXP.values():
+            (results / e / "summary.json").unlink()
+    assert not no_stale_probe(summary_only, tmp_path / "broken")
+
+
+def outputs_survive_a_crash(evaluate, tmp_path, monkeypatch):
+    """The whole gate, LeHami's scripts faked: run_eval writes 'real' outputs over a stale smoke copy, then the
+    planning step crashes. The real rollout outputs of both models must be next to the report, and nothing stale."""
+    res, work = fake_results(tmp_path / "results"), tmp_path / "work"
+    (work / "results" / "j0_a0q_s0").mkdir(parents=True)
+    (work / "results" / "j0_a0q_s0" / "old_only.csv").write_text("smoke")  # an older copy must not be mixed in
+    monkeypatch.setattr(ev, "RESULTS", res)
+
+    def fake_run(cmd, home, log):
+        if "run_eval.py" in cmd[1]:
+            exp = cmd[cmd.index("--exp-name") + 1]
+            assert not (res / exp / "probe.pkl").exists(), "a stale probe was left for run_eval to reuse"
+            fake_results(res, text="real", files=("rollout_metrics.csv",))
+        elif "fit_capacity_probes.py" in cmd[1]:
+            (res / "j0_capacity_probes.csv").write_text("")
+        elif "plan_pendulum_swingup.py" in cmd[1]:
+            raise RuntimeError("container lost")
+    monkeypatch.setattr(ev, "run", fake_run)
+    with pytest.raises(RuntimeError):
+        evaluate({"a0q": "a.ckpt", "b0s": "b.ckpt"}, tmp_path / "d.h5", work, "cpu")
+    kept = [work / "results" / e for e in ev.EXP.values()]
+    return all((k / "rollout_metrics.csv").exists() and (k / "rollout_metrics.csv").read_text() == "real"
+               and not (k / "old_only.csv").exists() for k in kept)
+
+
+def test_gate_brings_back_the_rollout_measures(tmp_path, monkeypatch):
+    assert outputs_survive_a_crash(ev.evaluate, tmp_path / "ok", monkeypatch)
+    # broken on purpose: the J0 behaviour, nothing but the capacity CSV is kept
+    monkeypatch.setattr(ev, "keep_results", lambda work, arm, results=None: None)
+    assert not outputs_survive_a_crash(ev.evaluate, tmp_path / "broken", monkeypatch)

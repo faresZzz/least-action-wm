@@ -1,0 +1,374 @@
+{
+ "a0q R=9 position": {
+  "nous": 0.573,
+  "ic95": [
+   0.46,
+   0.687
+  ],
+  "par_graine_planif": [
+   0.62,
+   0.56,
+   0.54
+  ],
+  "papier_graines": [
+   0.367,
+   0.507,
+   0.567
+  ],
+  "papier_moy": 0.48,
+  "papier_et": 0.084,
+  "corr_episodes_nous_papier": [
+   0.47,
+   0.65,
+   0.63
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.34,
+   0.56,
+   0.61
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "a0q R=9 velocity": {
+  "nous": 0.467,
+  "ic95": [
+   0.36,
+   0.573
+  ],
+  "par_graine_planif": [
+   0.48,
+   0.44,
+   0.48
+  ],
+  "papier_graines": [
+   0.407,
+   0.42,
+   0.44
+  ],
+  "papier_moy": 0.422,
+  "papier_et": 0.014,
+  "corr_episodes_nous_papier": [
+   0.29,
+   0.62,
+   0.38
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.46,
+   0.47,
+   0.56
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "a0q R=9 both": {
+  "nous": 0.313,
+  "ic95": [
+   0.213,
+   0.42
+  ],
+  "par_graine_planif": [
+   0.32,
+   0.3,
+   0.32
+  ],
+  "papier_graines": [
+   0.193,
+   0.287,
+   0.307
+  ],
+  "papier_moy": 0.262,
+  "papier_et": 0.049,
+  "corr_episodes_nous_papier": [
+   0.28,
+   0.45,
+   0.39
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.39,
+   0.39,
+   0.68
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "a0q R=6 position": {
+  "nous": 0.507,
+  "ic95": [
+   0.393,
+   0.62
+  ],
+  "par_graine_planif": [
+   0.54,
+   0.46,
+   0.52
+  ],
+  "papier_graines": [
+   0.247,
+   0.493,
+   0.48
+  ],
+  "papier_moy": 0.407,
+  "papier_et": 0.113,
+  "corr_episodes_nous_papier": [
+   0.44,
+   0.57,
+   0.81
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.26,
+   0.32,
+   0.56
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "a0q R=6 velocity": {
+  "nous": 0.547,
+  "ic95": [
+   0.433,
+   0.66
+  ],
+  "par_graine_planif": [
+   0.56,
+   0.54,
+   0.54
+  ],
+  "papier_graines": [
+   0.5,
+   0.54,
+   0.54
+  ],
+  "papier_moy": 0.527,
+  "papier_et": 0.019,
+  "corr_episodes_nous_papier": [
+   0.68,
+   0.74,
+   0.7
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.56,
+   0.77,
+   0.81
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "a0q R=6 both": {
+  "nous": 0.36,
+  "ic95": [
+   0.253,
+   0.473
+  ],
+  "par_graine_planif": [
+   0.38,
+   0.34,
+   0.36
+  ],
+  "papier_graines": [
+   0.18,
+   0.36,
+   0.373
+  ],
+  "papier_moy": 0.304,
+  "papier_et": 0.088,
+  "corr_episodes_nous_papier": [
+   0.5,
+   0.63,
+   0.71
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.29,
+   0.35,
+   0.65
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "b0s R=15 position": {
+  "nous": 0.607,
+  "ic95": [
+   0.48,
+   0.727
+  ],
+  "par_graine_planif": [
+   0.54,
+   0.64,
+   0.64
+  ],
+  "papier_graines": [
+   0.6,
+   0.573,
+   0.513
+  ],
+  "papier_moy": 0.562,
+  "papier_et": 0.036,
+  "corr_episodes_nous_papier": [
+   0.9,
+   0.54,
+   0.62
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.51,
+   0.55,
+   0.51
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "b0s R=15 velocity": {
+  "nous": 0.16,
+  "ic95": [
+   0.08,
+   0.247
+  ],
+  "par_graine_planif": [
+   0.2,
+   0.12,
+   0.16
+  ],
+  "papier_graines": [
+   0.153,
+   0.18,
+   0.22
+  ],
+  "papier_moy": 0.184,
+  "papier_et": 0.027,
+  "corr_episodes_nous_papier": [
+   0.54,
+   0.21,
+   0.16
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.36,
+   0.35,
+   0.21
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "b0s R=15 both": {
+  "nous": 0.1,
+  "ic95": [
+   0.033,
+   0.18
+  ],
+  "par_graine_planif": [
+   0.1,
+   0.08,
+   0.12
+  ],
+  "papier_graines": [
+   0.1,
+   0.113,
+   0.073
+  ],
+  "papier_moy": 0.096,
+  "papier_et": 0.017,
+  "corr_episodes_nous_papier": [
+   0.48,
+   0.14,
+   0.32
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.42,
+   0.54,
+   0.61
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "b0s R=9 position": {
+  "nous": 0.813,
+  "ic95": [
+   0.713,
+   0.907
+  ],
+  "par_graine_planif": [
+   0.82,
+   0.82,
+   0.8
+  ],
+  "papier_graines": [
+   0.827,
+   0.787,
+   0.787
+  ],
+  "papier_moy": 0.8,
+  "papier_et": 0.019,
+  "corr_episodes_nous_papier": [
+   0.82,
+   0.65,
+   0.7
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.73,
+   0.55,
+   0.58
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "b0s R=9 velocity": {
+  "nous": 0.173,
+  "ic95": [
+   0.093,
+   0.267
+  ],
+  "par_graine_planif": [
+   0.22,
+   0.14,
+   0.16
+  ],
+  "papier_graines": [
+   0.187,
+   0.147,
+   0.133
+  ],
+  "papier_moy": 0.156,
+  "papier_et": 0.023,
+  "corr_episodes_nous_papier": [
+   0.75,
+   0.19,
+   0.32
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.32,
+   0.18,
+   0.06
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ },
+ "b0s R=9 both": {
+  "nous": 0.173,
+  "ic95": [
+   0.093,
+   0.267
+  ],
+  "par_graine_planif": [
+   0.22,
+   0.14,
+   0.16
+  ],
+  "papier_graines": [
+   0.18,
+   0.147,
+   0.1
+  ],
+  "papier_moy": 0.142,
+  "papier_et": 0.033,
+  "corr_episodes_nous_papier": [
+   0.71,
+   0.19,
+   0.38
+  ],
+  "corr_episodes_papier_entre_eux": [
+   0.33,
+   0.27,
+   0.13
+  ],
+  "episodes_communs": 150,
+  "plancher_u0_both": 0.04
+ }
+}
