@@ -14,7 +14,7 @@ def gen(seed=0):
     return torch.Generator().manual_seed(seed)
 
 
-def integrator(s, u):  # one block of s' = s + u, state of dimension 1
+def integrator(s, u, *_):  # one block of s' = s + u, state of dimension 1
     return s + u[:, None]
 
 
@@ -28,7 +28,7 @@ def leaky_loss(step, s0, sv, g, u, lam, sigma=1.0, sigma_min=0.0, goal_weight=1.
     R, N = u.shape
     s = torch.cat([s0[:, None], sv, g[:, None]], 1)
     D = s.shape[-1]
-    pred = step(s[:, :-1].reshape(R * N, D), u.reshape(R * N))
+    pred = step(s[:, :-1].reshape(R * N, D), u.reshape(R * N), None, None)
     dyn = goal_cost(pred, s[:, 1:].reshape(R * N, D), sigma, sigma_min).view(R, N).sum(1)
     to_goal = goal_cost(pred, g.repeat_interleave(N, 0), sigma, sigma_min).view(R, N).sum(1)
     return dyn + goal_weight * to_goal + effort_cost(u, lam)
@@ -39,7 +39,7 @@ def cuts_state_gradient(loss_fn):
     d/ds_{t+1} mean((f(s_t, u_t) - s_{t+1})^2) = -2 (f(s_t, u_t) - s_{t+1}) / D."""
     torch.manual_seed(0)
     A, b = torch.tensor([[0.9, 0.2], [-0.1, 1.1]]), torch.tensor([0.0, 0.5])
-    step = lambda s, u: s @ A.T + u[:, None] * b
+    step = lambda s, u, *_: s @ A.T + u[:, None] * b
     s0, g, u = torch.randn(3, 2), torch.randn(3, 2), torch.randn(3, 4)
     sv = torch.randn(3, 3, 2, requires_grad=True)
     loss_fn(step, s0, sv, g, u, 0.1).sum().backward()

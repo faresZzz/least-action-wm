@@ -137,3 +137,55 @@ def test_step_jacobian_matches_lehami(models, arm):
     check_step_jacobian(models[arm])
     with pytest.raises(AssertionError):
         check_step_jacobian(models[arm], shift=1.5)
+
+
+# ---------- GRASP's block step: chained blocks must equal LeHami's rollout ----------
+def chained(m, ctx, u, u_past, use_prev=True, use_last=True, hold=3):
+    """Flat state after N blocks of `block_step` (u: (B, N) block torques), as GRASP chains them."""
+    s, prev = m.flat(m.expand(ctx, len(u))), torch.full((len(u),), u_past)
+    for b in range(u.shape[1]):
+        last = torch.full((len(u),), b == u.shape[1] - 1)
+        s = m.block_step(s, u[:, b], prev if use_prev else None, last if use_last else None, hold)
+        prev = u[:, b]
+    return s
+
+
+@pytest.mark.parametrize("arm", ["a0q", "b0s", "b3f"])
+def test_block_step_matches_the_rollout(models, arm):
+    m = models[arm]
+    torch.manual_seed(1)
+    ctx = m.context(np.linspace(0.0, 0.3, m.n_frames))
+    u, u_past = torch.rand(2, 4) * 8 - 4, 1.5
+    with torch.no_grad():
+        traj = m.rollout(ctx, expand_blocks(u, 12), past=None if m.n_past == 0 else [u_past] * m.n_past)
+        ref = m.final_state(ctx, traj)
+        assert torch.allclose(chained(m, ctx, u, u_past), ref, atol=1e-5)
+        # broken on purpose: each model is caught by the defect that concerns it
+        broken = {"a0q": dict(hold=1), "b0s": dict(use_prev=False), "b3f": dict(use_last=False)}[arm]
+        assert not torch.allclose(chained(m, ctx, u, u_past, **broken), ref, atol=1e-5)
+
+
+@pytest.mark.parametrize("arm", ["a0q", "b3f"])
+def test_grasp_plans_on_a_model(models, arm):
+    """GRASP on a model, end to end (block_step for the relaxed phase, the rollout for the sync and the choice):
+    the goal is where a known plan u* leads, so the zero plan is away from it and GRASP must close part of the gap (random weights: torques act weakly)."""
+    from least_action_wm.planning.grasp import plan_grasp
+    m = models[arm]
+    ctx = m.context(np.linspace(0.0, 0.3, m.n_frames))
+    past = None if m.n_past == 0 else [0.5] * m.n_past
+    with torch.no_grad():
+        traj = m.rollout(ctx, expand_blocks(torch.tensor([[4.0, -4.0, 4.0, -4.0]]), 12), past)
+        goal, goal_state = m.features(ctx, traj), m.final_state(ctx, traj)
+
+    def obj(u):
+        return goal_cost(m.features(ctx, m.rollout(ctx, expand_blocks(u, 12), past)), goal, 1.0)
+
+    def plan(**kw):
+        u, c, _ = plan_grasp(obj, m.block_step, m.flat(ctx), goal_state[0], 4, 4.0, lam=0.0, iters=5,
+                             interval=8, sync_steps=2, u_past=0.5, generator=torch.Generator().manual_seed(0), **kw)
+        return u, c
+    zero = float(obj(torch.zeros(1, 4)))
+    u, c = plan()
+    assert u.abs().max() <= 4.0 and c < 0.9 * zero
+    _, c_still = plan(lr_a=0.0, sync_lr=0.0)  # broken on purpose: actions never move
+    assert not c_still < 0.9 * zero

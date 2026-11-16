@@ -129,6 +129,50 @@ class LatentModel:
         seq = x if traj is None else torch.cat([self.expand(x, len(traj[-1])), torch.stack(traj, 1)], 1)
         return torch.cat([seq[:, -1], seq[:, -1] - seq[:, -2]], -1)
 
+    # ---- GRASP: flat states and one block of the model ----
+    def flat(self, ctx):
+        """The state GRASP optimises, flat (B, D): LeHami (q, p); LeWM its h context latents (as `final_state`)."""
+        return torch.cat(ctx, -1) if self.kind == "lehami" else ctx.flatten(1)
+
+    def goal_state(self):
+        """Flat state of the upright clip at rest, GRASP's last target."""
+        return self.flat(self.context([np.pi] * self.n_frames))
+
+    def state_sigma(self):
+        """sigma and floor for GRASP's distance on flat states: LeHami the cost's own; LeWM z's, for every slot."""
+        return (self.sigma if self.kind == "lehami" else self.sigma[: self.d].repeat(self.h)), self.sigma_min
+
+    def block_step(self, s, u, u_prev=None, last=None, hold=3):
+        """One block for GRASP: `hold` frames under torque u (B,) from flat states s (B, D) -> (B, D).
+
+        Same predictor calls as `rollout` (LeHami's `latent_rollout`), with a torque per row. LeWM pairs every
+        context slot with the torque applied at its instant: these are the previous block's u_prev (B,) (None =
+        zeros, as at the first decision), since a context always ends inside one held block. b3f's latent lags
+        the plant by `lag` instants, so the last block of a plan (`last`, (B,) bool) runs `lag` more steps, as
+        `rollout` does to reach the goal's instant; the torques it needs are already in the window.
+        """
+        u = u.to(torch.float32)
+        if self.kind == "lehami":
+            emb, qp = self.model.action_encoder(u.view(-1, 1, 1)), s
+            for _ in range(hold):
+                qp = self.model.predictor(qp.unsqueeze(1), emb, None).squeeze(1)
+            return qp
+        B = len(s)
+        up = torch.zeros(B) if u_prev is None else u_prev.to(torch.float32)
+        u_all = torch.cat([up[:, None].expand(B, self.n_past), u[:, None].expand(B, hold)], 1).unsqueeze(-1)
+
+        def roll(ctx, ua, steps):
+            for t in steps:
+                z = self.model.predict(ctx, self.model.action_encoder(ua[:, t:t + self.h]))[:, -1]
+                ctx = torch.cat([ctx[:, 1:], z[:, None]], 1)
+            return ctx
+        ctx = roll(s.view(B, self.h, self.d), u_all, range(hold))
+        if self.lag and last is not None and bool(last.any()):
+            i = last.nonzero().squeeze(1)
+            ctx = ctx.clone()
+            ctx[i] = roll(ctx[i], u_all[i], range(hold, hold + self.lag))
+        return ctx.flatten(1)
+
     # ---- sigma with its floor ----
     def fit_sigma(self, feats):
         """sigma per cost coordinate from (n, D) training features; floor = SIGMA_FLOOR_FRAC x median."""

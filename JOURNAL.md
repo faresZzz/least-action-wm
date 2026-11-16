@@ -421,3 +421,25 @@ Captain a demandé de faire la tâche 10 dans le même fil, « proprement, pour 
   Lightning note le meilleur point sous le montage interne du Volume (`/__modal/volumes/<id>/…`), qu'un autre
   conteneur ne voit pas ; `publish` le ramène dans le cache du run (test dans les deux sens). Nettoyage demandé par
   Captain : Volume `sld-train` supprimé, applications arrêtées. Modal n'a pas de commande pour effacer une image.
+
+## 2026-11-16 — tâche 9 (suite) : le pas d'un bloc pour GRASP sur les trois modèles (trou fermé)
+
+Captain a demandé de fermer ce trou avant J0 (16/11, 13 h 19).
+
+- **`LatentModel.block_step(s, u, u_prev, last)`** (`models/dynamics.py`) : 3 images sous le couple u depuis un état
+  plat, avec les mêmes appels au prédicteur que le déroulé de LeHami (`latent_rollout`), un couple par ligne.
+  État optimisé par GRASP (`flat`) : a0q (q, p) ; b0s et b3f leurs h = 3 latents de contexte. LeWM associe à chaque
+  case du contexte le couple joué à son instant : ce sont ceux du bloc précédent (`u_prev`), puisqu'un contexte finit
+  toujours dans un même bloc tenu (une décision toutes les 2 blocs). b3f a un retard d'encodeur d'une image : le
+  dernier bloc du plan (`last`) fait un pas de plus, comme le déroulé qui va jusqu'à l'instant du but ; les couples
+  nécessaires sont déjà dans la fenêtre. Cible finale : `goal_state()` (le clip debout au repos) ; distance avec
+  `state_sigma()` (σ du coût pour a0q, σ de z répété sur les 3 cases pour LeWM).
+- **GRASP** : `step(s, u, u_prev, last)` ; le couple du bloc précédent fait partie de l'état et est coupé du gradient
+  comme lui (règle de GRASP : chaque pas n'optimise que son propre couple). `plan_grasp(..., u_past=)` donne le couple
+  joué juste avant la décision. Sur l'oracle rien ne change : condition gelée rejouée à l'identique (bit pour bit).
+- **Tests dans les deux sens** (`tests/test_dynamics.py`) : N blocs enchaînés = déroulé de LeHami pour a0q, b0s et
+  b3f ; chaque modèle échoue sur le défaut qui le concerne (a0q : une image par bloc au lieu de 3 ; b0s : couples du
+  contexte oubliés ; b3f : pas de rattrapage du retard). GRASP planifie de bout en bout sur a0q et b3f (poids
+  aléatoires) et échoue quand les couples ne bougent pas.
+- **Limite notée** : pour b3f, le compteur compte 3 pas par bloc et H par déroulé, alors que le modèle en fait 1 de plus
+  au dernier bloc et H + 1 au déroulé (écart de 1/H, le même pour tous les planificateurs).

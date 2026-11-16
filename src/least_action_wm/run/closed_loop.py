@@ -47,8 +47,9 @@ def horizon_at(shape, H, t):
     return H
 
 
-def oracle_step(z, u):
-    """GRASP's one block on the oracle: features (B, 3) and a torque (B,) held 3 frames -> features after the block."""
+def oracle_step(z, u, u_prev=None, last=None):
+    """GRASP's one block on the oracle: features (B, 3) and a torque (B,) held 3 frames -> features after the block.
+    The true state needs no past torque and has no lag: u_prev and last are not used."""
     traj = rollout_torch(torch.atan2(z[:, 0], z[:, 1]), z[:, 2] * W0, u[:, None].expand(-1, HOLD))
     return feats(traj[:, -1])
 
