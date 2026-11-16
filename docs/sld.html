@@ -239,7 +239,7 @@
 <section class="sec" id="planifier">
   <h2 class="sec-title">4. Planifier</h2>
   <div class="prose">
-    <p>Planifier, c’est choisir une suite de couples u<sub>0</sub>, …, u<sub>N−1</sub>, chacun tenu 3 images (0,3 s), pour un horizon de H images, N = H/3. Le planificateur ne joue que le début du plan, 6 images, puis recommence avec ce qu’il voit : c’est la replanification. Il minimise le coût suivant, le même pour tous les planificateurs et tous les modèles :</p>
+    <p>Planifier, c’est choisir une suite de couples u<sub>0</sub>, …, u<sub>N−1</sub>, chacun tenu 3 images (0,3 s), pour un horizon de H images, N = H/3. Le planificateur ne joue que le début du plan, 6 images, puis recommence avec ce qu’il voit : c’est la replanification. Le but est fixé à une <em>échéance</em> : à H images de la première décision, si bien que l’horizon raccourcit à chaque replanification (jamais sous 6 images). Ce choix a été tranché sur la vraie physique à la tâche 6, par une règle écrite avant les calculs ; un but toujours à H images devant ne levait le pendule qu’à l’horizon le plus court. Le planificateur minimise le coût suivant, le même pour tous les planificateurs et tous les modèles :</p>
   </div>
   <div class="board">
     <div class="eq">$$J(u) \;=\; \htmlClass{cx}{\frac{1}{d}\sum_{i=1}^{d}\left(\frac{z_{H,i}-z^{*}_{i}}{\max(\sigma_i,\,\sigma_{\min})}\right)^{2}} \;+\; \htmlClass{ci}{\frac{\lambda}{N}\sum_{b=0}^{N-1}\left(\frac{u_b}{m g L}\right)^{2}}$$</div>
@@ -257,7 +257,7 @@
   <h3>Trois planificateurs</h3>
   <div class="cartes">
     <div class="carte"><p class="num">tirage au hasard</p><h4>CEM</h4><p>Tire des centaines de plans au hasard, garde les meilleurs, resserre la loi de tirage autour d’eux, recommence. Il n’a besoin que de dérouler le modèle. C’est le planificateur de LeHami (300 candidats, 30 itérations, 30 élites). Le projet en garde aussi une version au même budget de calcul que le gradient.</p></div>
-    <div class="carte"><p class="num">descente</p><h4>Gradient avec bornes</h4><p>Calcule la pente du coût par rapport à chaque couple, en remontant à travers le déroulé du modèle, et descend (Adam). Après chaque pas, chaque couple est ramené dans [−u<sub>max</sub>, u<sub>max</sub>]. 8 départs en parallèle, 100 itérations à la première décision, 30 ensuite.</p></div>
+    <div class="carte"><p class="num">descente</p><h4>Gradient avec bornes</h4><p>Calcule la pente du coût par rapport à chaque couple, en remontant à travers le déroulé du modèle, et descend (Adam). Après chaque pas, chaque couple est ramené dans [−u<sub>max</sub>, u<sub>max</sub>]. 8 départs en parallèle, pas 0,2, 50 itérations à la première décision, 15 ensuite : réglages gelés à la tâche 6 sur la vraie physique (les 12 réglages essayés réussissent presque autant, à quelques épisodes près).</p></div>
     <div class="carte"><p class="num">relaxation</p><h4>GRASP</h4><p>Optimise aussi des états virtuels le long du plan, et coupe le gradient qui traverse l’état. Il atteint le long horizon sans remonter tout le déroulé, donc sans avoir besoin de la mémoire du prédicteur. C’est la rivale « relaxation » de l’affirmation 1.</p></div>
   </div>
   <div class="prose">
@@ -271,11 +271,11 @@
   </div>
   <figure class="board">
     <div class="figmount" id="fig-planif"></div>
-    <p class="hint"><span class="illus">illustration</span> Adam avec projection, 8 départs (le premier est le plan nul), 150 itérations, coût du protocole sur (sin θ, cos θ, ω/ω₀). Ces réglages sont ceux de la page, pas ceux du protocole (100 puis 30 itérations, démarrage à chaud). Le gradient est pris par différences centrées, une approximation très proche de la rétropropagation. Essaie 21 images : aucun plan n’existe, le planificateur échoue forcément. À 42 et 81 images, avec ces réglages, il trouve seul le pompage.</p>
+    <p class="hint"><span class="illus">illustration</span> Adam avec projection, 8 départs (le premier est le plan nul), 150 itérations, coût du protocole sur (sin θ, cos θ, ω/ω₀). Ces réglages sont ceux de la page, pas ceux du protocole (pas 0,2, 50 puis 15 itérations, démarrage à chaud, but à échéance). Le gradient est pris par différences centrées, une approximation très proche de la rétropropagation. Essaie 21 images : aucun plan n’existe, le planificateur échoue forcément. À 42 et 81 images, avec ces réglages, il trouve seul le pompage.</p>
   </figure>
   <div class="box piege">
     <p class="label">Le piège « la cible »</p>
-    <p>Avec un coût qui mesure la distance au but, il faut d’abord s’éloigner du but pour prendre de l’élan, et un gradient peut rester coincé à pousser vers le haut sans jamais pomper. Les parades du protocole : un horizon d’au moins une oscillation, la replanification, plusieurs départs. Chaque échec est classé (immobile, approché sans arrêt, autre) pour voir ce piège au lieu de le cacher.</p>
+    <p>Avec un coût qui mesure la distance au but, il faut d’abord s’éloigner du but pour prendre de l’élan, et un gradient peut rester coincé à pousser vers le haut sans jamais pomper. Les parades du protocole : un horizon d’au moins une oscillation, la replanification, plusieurs départs. Chaque échec est classé (immobile, approché sans arrêt, autre) pour voir ce piège au lieu de le cacher. Sur la vraie physique (tâche 6), le piège se voit nettement : avec un but toujours 4,2 s devant, 18 des 20 échecs sont classés « autre », le pendule s’agite sans jamais monter ; avec l’échéance, les 20 épisodes réussissent.</p>
   </div>
 </section>
 
