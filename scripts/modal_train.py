@@ -77,8 +77,13 @@ def _train(stage, arm, seed, device, extra, sub=""):
     return str(out)
 
 
-@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=24 * 3600,
-              retries=modal.Retries(initial_delay=0.0, max_retries=2), single_use_containers=True)
+# A run is estimated at ~0.8 h on an L40S (protocol, not measured): 4 h caps a stuck run (data loader, Volume) at
+# 5 times the estimate; one retry for a real error (a preemption is restarted by Modal on its own). Re-set after J0.
+TIMEOUT_H = 4
+
+
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=TIMEOUT_H * 3600,
+              retries=modal.Retries(initial_delay=0.0, max_retries=1), single_use_containers=True)
 def train_gpu(stage: str, arm: str, seed: int):
     return _train(stage, arm, seed, "gpu", [])
 
@@ -133,5 +138,7 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         if ran != [1]:
             raise SystemExit(1)
         return
-    for out in train_gpu.starmap([(r.stage, r.arm, r.seed) for r in runs]):
-        print("done:", out)
+    # spawn, not starmap: with `modal run --detach` the runs go on even if this Mac sleeps or the terminal closes
+    for r in runs:
+        print(r.key, "->", train_gpu.spawn(r.stage, r.arm, r.seed).object_id)
+    print("Follow: .venv/bin/modal app list ; results on the Volume (checkpoints/, logs/).")

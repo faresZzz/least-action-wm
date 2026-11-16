@@ -323,7 +323,7 @@ du gradient à 8 départs, sans essayer d'autres nombres de départs.
 
 ## 2026-11-16 — tâche 9 : GRASP, règles écrites AVANT tout calcul en boucle fermée
 
-Écrites le 16/11 vers 12 h (heure de Captain), avant le premier épisode en boucle fermée avec GRASP. Tout se juge sur
+Écrites le 16/11 vers 11 h 10 (heure du Mac ; « 12 h » écrit d'abord était faux, corrigé après relecture), avant le premier épisode en boucle fermée avec GRASP. Tout se juge sur
 l'oracle (latent = (sin θ, cos θ, ω/ω₀), σ = 1), avec l'épisode, la forme « échéance » et λ = 0,1 gelés à la tâche 6.
 
 - **GRASP** (`planning/grasp.py`) suit `GRASPSolver.solve` du dépôt officiel le-wm-grasp (commit 94be3c4, MIT, cloné
@@ -443,3 +443,44 @@ Captain a demandé de fermer ce trou avant J0 (16/11, 13 h 19).
   aléatoires) et échoue quand les couples ne bougent pas.
 - **Limite notée** : pour b3f, le compteur compte 3 pas par bloc et H par déroulé, alors que le modèle en fait 1 de plus
   au dernier bloc et H + 1 au déroulé (écart de 1/H, le même pour tous les planificateurs).
+
+## 2026-11-16 — relecture indépendante du socle avant J0 (demande de Captain, 13 h 56)
+
+Relecture en lecture seule par un agent Fable 5.2 (tâches 1 à 10, résultats, page, passation), sans relancer de calcul.
+Verdict : socle scientifique conforme (coût, trois planificateurs, compteur, boucle fermée, mesures ; tous les totaux
+recoupés entre JOURNAL, rapports, page et passation ; `block_step` dérivé à la main) ; corrections avant J0.
+
+- **Corrigé, bloquant : meilleur point après une reprise.** Lightning ne recharge pas le meilleur score quand le
+  dossier change ; chaque lancement ne connaît donc que son propre meilleur. Vérifié sur `runs/task10_resume` :
+  lancement 1, 0,4498 ; lancement 2 (repris), 0,5558 et pointe vers son propre `best.ckpt`. `publish` prend maintenant
+  le meilleur de tous les lancements (`best_over_launches`) ; test sur la disposition réelle des dossiers, qui échoue
+  si l'on ne lit que le dernier lancement. La phrase de la tâche 10 « il peut dater d'un lancement précédent » était
+  fausse.
+- **Corrigé : exposition financière sur Modal.** Plafond 4 h par run (estimation 0,8 h, à réajuster après J0) au lieu
+  de 24 h, 1 réessai au lieu de 2 ; runs lancés par `spawn` (ils continuent si le Mac dort).
+- **Corrigé : réglages gelés centralisés** dans `planning/frozen.py` (forme, gradient, CEM, GRASP aux budgets ¼, 1,
+  4), avec un test qui vérifie que chacun coûte exactement son budget. Les défauts des fonctions restent les valeurs
+  provisoires de la tâche 5 : J1 lira `frozen.py`.
+- **Corrigé : tests dont le cas cassé ne pouvait pas échouer** (compte de deux décisions en CEM et GRASP, époques
+  cibles, meilleur point) : remplacés par de vraies versions cassées. Le test Modal est renommé : il ne teste que le
+  refus du T4.
+- **Corrigé : heure de la règle 7** (11 h 10 et non 12 h ; la grille a commencé à 11 h 14). **Règle de travail
+  adoptée** : à partir de J0, chaque règle est commitée seule, avant son calcul, pour que l'antériorité se lise dans git.
+- **Noté, sans changement** : un `last.ckpt` tronqué n'est pas traité, car stable-pretraining écrit ses points par
+  écriture atomique (`atomic_save`, renommage) ; un run repris n'est pas identique bit pour bit à un run continu
+  (`seed_everything` rejoué), sans biais.
+- **Ouvert, question à Captain** : (1) une fumée GPU de la vraie image (L4, quelques centimes) avant J0 ; (2) le poids
+  de l'effort dans la perte relâchée de GRASP, N fois plus faible que dans J (sommes sur N blocs), ce qui peut
+  expliquer l'effort le plus élevé de GRASP à 81 images ; (3) la lecture de la porte de J0.
+- **Cibles de J0, écrites avant tout entraînement** (papier de LeHami, arXiv 2610.15267, moyenne ± écart type sur 3
+  graines ; notre J0 n'a qu'une graine, comparée à moyenne ± 2 écarts types) :
+  - Table 1, sonde à l'ancre, partie test, MAE θ (10⁻² rad) / MAE ω (rad/s) / R²(ω). LeHami : ridge 23,0 ± 2,0 /
+    1,168 ± 0,001 / 0,491 ± 0,005 ; 25-NN 6,8 ± 1,8 / 0,419 ± 0,045 / 0,889 ± 0,024 ; MLP 2,9 ± 0,4 / 0,184 ± 0,019 /
+    0,987 ± 0,004. LeWM (W = 1) : ridge 1,4 ± 0,1 / 2,422 ± 0,001 / −0,014 ± 0,001 ; 25-NN 1,1 ± 0,0 / 2,508 ± 0,002
+    / −0,103 ± 0,001 ; MLP 1,9 ± 0,1 / 2,419 ± 0,001 / −0,011 ± 0,001.
+  - Table 2, succès au but 30 pas plus loin, CEM 300 × 30 × 30, 50 épisodes test × 3 graines du planificateur. LeHami :
+    position 0,480 ± 0,084 (R = 9) ; vitesse 0,527 ± 0,019 (R = 6) ; les deux 0,304 ± 0,088 (R = 6). LeWM W = 1 :
+    position 0,800 ± 0,019 (R = 9) ; vitesse 0,184 ± 0,027 (R = 15) ; les deux 0,142 ± 0,033 (R = 9). Planchers
+    (u = 0) : 0,060 / 0,240 / 0,040.
+  - Plusieurs fenêtres sont très étroites (écart type 0,001 ou 0,002 sur des MAE de LeWM) : leur lecture est la
+    question (3) à Captain. Le code d'évaluation est celui de LeHami ; le pont vers nos points reste à écrire.

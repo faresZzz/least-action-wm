@@ -31,8 +31,8 @@ restée active : toujours vérifier `modal app list` après un lancement.
   chiffrer. Budget SLD : 20 à 50 $.
 - **Image** : `modal.Image.debian_slim(python_version="3.12")` puis `pip_install` ; le dépôt épingle Python 3.12 et des
   dépendances locales (`third_party/`, correctif MPS inutile sous CUDA) : à ajouter via `add_local_dir`.
-- **Correctif MPS** : valable uniquement sur Mac. Sous CUDA, `autograd.grad(V.sum(), x)` est correct, mais le lanceur ne
-  doit pas appliquer le patch par erreur.
+- **Correctif MPS** : écrit pour le Mac. L'image Modal copie LeHami avec ce correctif : il est sans effet sous CUDA
+  (même gradient, `ones_like` au lieu de `.sum()`), comme noté au JOURNAL (tâche 10).
 - Aucun entraînement réel sans feu vert de Captain.
 
 ## Le lanceur J0/J1 (tâche 10)
@@ -47,7 +47,9 @@ restée active : toujours vérifier `modal app list` après un lancement.
 - **Jeux** : `data/pendulum_swingup.h5` (J0 : script de LeHami, arguments de `prepare_actuated_data.sh`) et
   `data/weak_pendulum.h5` (J1 : `data/make_dataset.py`), envoyés une fois sur le Volume `sld-train` par le lanceur.
 - **Reprise** : un conteneur par run, relancé par Modal après une préemption ; il repart du `last.ckpt` le plus récent
-  du Volume. Un run fini n'est que republié (`best.ckpt`, `last.ckpt`, `config.yaml`, `done.json`).
+  du Volume. Le meilleur point est cherché sur tous les lancements du run (Lightning oublie son meilleur score quand
+  le dossier change). Plafond 4 h par run et 1 réessai (à réajuster après la mesure de J0) ; les runs sont lancés
+  avec `spawn`, ils continuent si le Mac dort. Un run fini n'est que republié (`best.ckpt`, `last.ckpt`, `config.yaml`, `done.json`).
 - **GPU** : `SLD_GPU=L40S` par défaut ; le T4 est refusé (LeHami entraîne en bf16).
 - **Fumée du 16/11** : image construite (uv sync sur notre `uv.lock`), jeu envoyé, 1 époque puis relance à 2 : la
   relance n'a entraîné que l'époque 2 (« resume OK »), points publiés. Corrigé ensuite : le chemin du meilleur point

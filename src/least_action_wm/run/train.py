@@ -10,7 +10,8 @@ Two facts of the pinned stack this rests on (checked on the Mac, task 10, JOURNA
 - stable-pretraining's Manager writes the checkpoints in a fresh `<SPT_CACHE_DIR>/runs/<date>/<time>/<id>/checkpoints/`
   at every launch, not in LeHami's checkpoint dir: the newest `last.ckpt` is searched there, one cache per run.
 - LeHami's `resume_from` restores everything (optimizer, scheduler, epoch, callbacks), although the Manager logs
-  `weights_only=True`: Lightning prints "Restored all states" and continues at the next epoch.
+  `weights_only=True`: Lightning prints "Restored all states" and continues at the next epoch. Except one thing:
+  since the dir changed, the selection callback forgets its best score, so the run's best is searched over launches.
 """
 from __future__ import annotations
 
@@ -100,12 +101,13 @@ def load(ckpt: Path):  # our own Lightning checkpoints: callback states need the
     return torch.load(ckpt, map_location="cpu", weights_only=False)
 
 
-def best_of(state) -> Path:
-    """The best checkpoint the selection callback saw over the whole run (it may sit in an earlier launch's dir)."""
+def monitored(state):
+    """(score, path) of the selection callback in one last.ckpt, or None if it saved no best."""
     for name, s in state["callbacks"].items():
         if name.startswith("ModelCheckpoint") and s.get("monitor") and s.get("best_model_path"):
-            return Path(s["best_model_path"])
-    raise RuntimeError("no monitored ModelCheckpoint state in last.ckpt: cannot tell which checkpoint is the best")
+            score = s.get("best_model_score")
+            return (None if score is None else float(score)), Path(s["best_model_path"])
+    return None
 
 
 def in_cache(path: Path, spt: Path) -> Path:
@@ -114,13 +116,28 @@ def in_cache(path: Path, spt: Path) -> Path:
     return path if path.exists() else Path(spt) / "runs" / Path(*path.parts[-5:])
 
 
-def publish(run: Run, home: Path, last: Path, epochs: int, spt: Path | None = None):
-    """Copy best.ckpt and last.ckpt where LeHami's loaders look, and record what was published."""
+def best_over_launches(spt: Path, mode="min") -> Path:
+    """The best checkpoint of the whole run. Each launch writes in a fresh dir, and Lightning then does NOT reload
+    best_model_score ("The dirpath has changed ... won't be reloaded"): every launch's last.ckpt only knows the best
+    of its own launch. The run's best is the best of these, every launch's best.ckpt staying on disk."""
+    found = [m for f in Path(spt).glob("runs/*/*/*/checkpoints/last.ckpt") if (m := monitored(load(f)))]
+    found = [(sc, p) for sc, p in found if sc is not None]
+    if not found:
+        raise RuntimeError(f"no monitored best checkpoint in {spt}: cannot tell which checkpoint is the best")
+    score, path = (min if mode == "min" else max)(found, key=lambda x: x[0])
+    return in_cache(path, spt)
+
+
+def publish(run: Run, home: Path, spt: Path, epochs: int):
+    """Copy the run's best.ckpt and last.ckpt where LeHami's loaders look, and record what was published."""
+    last = latest_last(spt)
     state = load(last)
     if state["epoch"] + 1 < epochs:
         raise RuntimeError(f"{run.key}: last.ckpt is at epoch {state['epoch'] + 1} of {epochs}, the run is not done")
     out = Path(home) / "checkpoints" / run.ckpt_dir_name
-    best = best_of(state) if spt is None else in_cache(best_of(state), spt)
+    cfg = out / "config.yaml"
+    mode = OmegaConf.load(cfg).get("checkpoint_mode", "min") if cfg.exists() else "min"
+    best = best_over_launches(spt, mode)
     shutil.copy2(best, out / "best.ckpt")
     shutil.copy2(last, out / "last.ckpt")
     rec = dict(run=run.key, epochs=epochs, global_step=state["global_step"], best_from=str(best), last_from=str(last))
@@ -150,7 +167,7 @@ def train(run: Run, home: Path, *, spt_root: Path | None = None, device="gpu", e
         last = latest_last(spt)
         if last is None:
             raise RuntimeError(f"{run.key}: training ended without a last.ckpt in {spt}")
-    return publish(run, home, last, epochs, spt)
+    return publish(run, home, spt, epochs)
 
 
 def epochs_of_last_launch(log_text: str) -> list[int]:

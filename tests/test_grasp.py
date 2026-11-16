@@ -126,14 +126,27 @@ def test_counter_sees_every_relaxed_and_sync_step():
     assert grasp_steps(1) != expected, "a block counted as one predictor step instead of 3 must be told apart"
 
 
+class FirstDecisionOnly(Budget):  # broken on purpose: counts the first decision of an episode, not the next ones
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+
+    def wrap(self, objective, n_frames):
+        self.calls += 1
+        return super().wrap(objective, n_frames) if self.calls <= 2 else objective  # GRASP wraps objective + step
+
+
+def grasp_episode_steps(budget):
+    cl.run(9, planner="grasp", n_starts=1, iters=(1, 1), grasp=dict(interval=2, sync_steps=1),
+           starts=np.zeros((1, 2)), n_frames=12, budget=budget)
+    return budget.steps
+
+
 def test_closed_loop_grasp_counts_every_decision():
     """One episode of 12 frames (2 decisions) at a fixed horizon of 9."""
-    b = Budget()
-    cl.run(9, planner="grasp", n_starts=1, iters=(1, 1), grasp=dict(interval=2, sync_steps=1),
-           starts=np.zeros((1, 2)), n_frames=12, budget=b)
     per_decision = (2 + 1) * 3 * 9 + 9
-    assert b.steps == 2 * per_decision
-    assert b.steps != per_decision, "the second decision must be counted"
+    assert grasp_episode_steps(Budget()) == 2 * per_decision
+    assert grasp_episode_steps(FirstDecisionOnly()) != 2 * per_decision, "the second decision must be counted"
 
 
 # ---------- closed loop on the oracle (slow) ----------

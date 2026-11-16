@@ -57,10 +57,13 @@ def test_command_resumes_only_when_asked():
     assert not resumes_right(fresh + ["resume_from=None"], again), "always passing resume_from must be told apart"
 
 
+def epochs_ok(f):
+    return {f(Run("J0", a, 0), ()) for a in tr.ARMS} == {35} and f(Run("J0", "a0q", 0), ["trainer.max_epochs=2"]) == 2
+
+
 def test_target_epochs_from_config_or_override():
-    assert {tr.target_epochs(Run("J0", a, 0)) for a in tr.ARMS} == {35}  # LeHami's actuated configs
-    assert tr.target_epochs(Run("J0", "a0q", 0), ["trainer.max_epochs=2"]) == 2
-    assert tr.target_epochs(Run("J0", "a0q", 0), ["trainer.max_epochs=2"]) != 35
+    assert epochs_ok(tr.target_epochs)  # LeHami's actuated configs: 35 epochs
+    assert not epochs_ok(lambda run, extra: tr.target_epochs(run, ())), "ignoring the override must be told apart"
 
 
 # ---------- finding the newest checkpoint and the best one ----------
@@ -81,58 +84,55 @@ def test_latest_last_is_the_newest_launch(tmp_path):
     assert tr.latest_last(tmp_path / "nothing") is None
 
 
-def fake_state(epoch, periodic_first=True):
+KEY = "ModelCheckpoint{'monitor': 'validate/pred_loss', 'mode': 'min'}"
+
+
+def launch(spt, stamp, epoch, score, mtime, recorded_root=None):
+    """One launch's dir in the Manager's cache: its best.ckpt and a last.ckpt whose callback knows that best."""
+    d = spt / "runs" / "20261116" / stamp / f"id{stamp}" / "checkpoints"
+    d.mkdir(parents=True)
+    (d / "best.ckpt").write_bytes(stamp.encode())
+    rec = d / "best.ckpt" if recorded_root is None else Path(recorded_root) / d.relative_to(spt) / "best.ckpt"
     periodic = ("ModelCheckpoint{'monitor': None, 'every_n_epochs': 10}",
-                dict(monitor=None, best_model_path="/runs/a/epoch030.ckpt"))
-    best = ("ModelCheckpoint{'monitor': 'validate/pred_loss', 'mode': 'min'}",
-            dict(monitor="validate/pred_loss", best_model_path="/runs/a/best.ckpt"))
-    cbs = dict([periodic, best] if periodic_first else [best, periodic])
-    return dict(epoch=epoch, global_step=100, callbacks=cbs)
+                dict(monitor=None, best_model_score=None, best_model_path=str(d / "epoch000.ckpt")))
+    state = dict(epoch=epoch, global_step=10 * epoch,
+                 callbacks=dict([periodic, (KEY, dict(monitor="validate/pred_loss", best_model_score=torch.tensor(score),
+                                                      best_model_path=str(rec)))]))
+    torch.save(state, d / "last.ckpt")
+    os.utime(d / "last.ckpt", (mtime, mtime))
 
 
-def test_best_is_the_monitored_checkpoint():
-    assert tr.best_of(fake_state(34)) == Path("/runs/a/best.ckpt")
-    first = next(s["best_model_path"] for k, s in fake_state(34)["callbacks"].items() if k.startswith("ModelCheckpoint"))
-    assert Path(first) != Path("/runs/a/best.ckpt"), "taking the first checkpoint callback must be told apart"
+def test_best_is_searched_over_all_launches(tmp_path):
+    """Launch 1 reached 0.45; the resumed launch 2 only knows its own best, 0.56 (Lightning forgets the score when the
+    dir changes, seen on the Mac: runs/task10_resume). The run's best is launch 1's."""
+    spt = tmp_path / "spt"
+    launch(spt, "112320", 0, 0.4498, 1000)
+    launch(spt, "112617", 2, 0.5558, 2000)
+    assert tr.best_over_launches(spt).read_bytes() == b"112320"
+    newest_only = tr.monitored(tr.load(tr.latest_last(spt)))[1]  # broken on purpose: the newest launch's best
+    assert newest_only.read_bytes() != b"112320"
 
 
 def test_publish_refuses_an_unfinished_run(tmp_path):
-    run = Run("J1", "a0q", 0)
+    run, spt = Run("J1", "a0q", 0), tmp_path / "spt"
     out = tmp_path / "home" / "checkpoints" / run.ckpt_dir_name
     out.mkdir(parents=True)
-    best = tmp_path / "best.ckpt"
-    best.write_bytes(b"b")
-    for epoch, done in ((34, True), (33, False)):
-        state = fake_state(epoch)
-        state["callbacks"]["ModelCheckpoint{'monitor': 'validate/pred_loss', 'mode': 'min'}"]["best_model_path"] = \
-            str(best)
-        last = tmp_path / f"last{epoch}.ckpt"
-        torch.save(state, last)
-        if done:
-            tr.publish(run, tmp_path / "home", last, 35)
-            assert (out / "best.ckpt").read_bytes() == b"b" and json.loads((out / "done.json").read_text())["epochs"] == 35
-        else:
-            with pytest.raises(RuntimeError):
-                tr.publish(run, tmp_path / "home", last, 35)
+    launch(spt, "100000", 33, 0.5, 1000)
+    with pytest.raises(RuntimeError):
+        tr.publish(run, tmp_path / "home", spt, 35)
+    launch(spt, "110000", 34, 0.4, 2000)
+    tr.publish(run, tmp_path / "home", spt, 35)
+    assert (out / "best.ckpt").read_bytes() == b"110000"
+    assert json.loads((out / "done.json").read_text())["epochs"] == 35
 
 
 def test_best_recorded_in_another_container_is_found_in_the_cache(tmp_path):
     """Modal records the best path under the volume's internal mount; a later container must find it in its cache."""
-    run = Run("J1", "a0q", 0)
     spt = tmp_path / "spt"
-    real = spt / "runs" / "20261116" / "104210" / "a983ba86d45d" / "checkpoints" / "best.ckpt"
-    real.parent.mkdir(parents=True)
-    real.write_bytes(b"b")
-    state = fake_state(34)
-    state["callbacks"]["ModelCheckpoint{'monitor': 'validate/pred_loss', 'mode': 'min'}"]["best_model_path"] = \
-        "/__modal/volumes/vo-x/smoke/spt/J1_a0q_s0/runs/20261116/104210/a983ba86d45d/checkpoints/best.ckpt"
-    last = tmp_path / "last.ckpt"
-    torch.save(state, last)
-    (tmp_path / "home" / "checkpoints" / run.ckpt_dir_name).mkdir(parents=True)
-    out = tr.publish(run, tmp_path / "home", last, 35, spt)
-    assert (out / "best.ckpt").read_bytes() == b"b"
+    launch(spt, "104210", 34, 0.4, 1000, recorded_root="/__modal/volumes/vo-x/smoke/spt/J1_a0q_s0")
+    assert tr.best_over_launches(spt).read_bytes() == b"104210"
     with pytest.raises(FileNotFoundError):  # broken: the recorded path taken as it is
-        tr.publish(run, tmp_path / "home", last, 35)
+        tr.monitored(tr.load(tr.latest_last(spt)))[1].read_bytes()
 
 
 def test_epochs_of_last_launch():
@@ -150,7 +150,7 @@ def load_modal_script(gpu, monkeypatch):
     return mod
 
 
-def test_modal_script_is_resumable_and_refuses_t4(monkeypatch):
+def test_modal_script_refuses_a_card_without_bf16(monkeypatch):
     pytest.importorskip("modal")
     mod = load_modal_script("L40S", monkeypatch)
     assert mod.GPU == "L40S" and mod.VOL == "/vol"

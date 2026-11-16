@@ -126,12 +126,25 @@ def test_fair_cem_matches_the_gradient_budget():
         fair_iters(15, 300)  # 360 rollouts are not a whole number of 300-candidate iterations
 
 
+class FirstDecisionOnly(Budget):  # broken on purpose: counts the first decision of an episode, not the next ones
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+
+    def wrap(self, objective, n_frames):
+        self.calls += 1
+        return super().wrap(objective, n_frames) if self.calls == 1 else objective
+
+
+def cem_episode_steps(budget):
+    cl.run(9, planner="cem", samples=12, elites=2, iters=(3, 2), starts=np.zeros((1, 2)), n_frames=12, budget=budget)
+    return budget.steps
+
+
 def test_closed_loop_counts_every_decision():
     """One episode of 12 frames (2 decisions) at a fixed horizon of 9: the counter sees both decisions."""
-    b = Budget()
-    cl.run(9, planner="cem", samples=12, elites=2, iters=(3, 2), starts=np.zeros((1, 2)), n_frames=12, budget=b)
-    assert b.steps == 12 * (3 + 2) * 9
-    assert b.steps != 12 * 3 * 9, "the second decision must be counted"
+    assert cem_episode_steps(Budget()) == 12 * (3 + 2) * 9
+    assert cem_episode_steps(FirstDecisionOnly()) != 12 * (3 + 2) * 9, "the second decision must be counted"
 
 
 # ---------- closed loop on the oracle ----------
