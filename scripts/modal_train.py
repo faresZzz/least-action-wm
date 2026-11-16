@@ -1,0 +1,137 @@
+"""Training of J0 and J1 on Modal (task 10), resumable: one container per run, one Volume for data and checkpoints.
+
+    .venv/bin/modal run scripts/modal_train.py --stage J0                 # prints the plan, launches NOTHING
+    .venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go   # paid GPU: only with Captain's go-ahead
+    .venv/bin/modal run scripts/modal_train.py --smoke --go               # CPU, 2 tiny epochs + resume (cents)
+
+Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
+the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
+published again. Volume `sld-train`: datasets/ (uploaded once from data/), checkpoints/ (LeHami's layout, best.ckpt
++ last.ckpt + config.yaml + done.json per run), spt/ (the Manager's caches), logs/. Fetch results with
+`.venv/bin/modal volume get sld-train checkpoints/<dir> runs/modal/`. A smoke run lives under smoke/, never mixed
+with the real runs; delete it with `.venv/bin/modal volume rm -r sld-train smoke`. After any launch: `.venv/bin/modal app list`.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import modal
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = "/app"
+VOL = "/vol"
+GPU = os.environ.get("SLD_GPU", "L40S")  # the protocol's estimate is on an L40S
+BF16_GPUS = {"L4", "A10", "A10G", "L40S", "A100", "A100-40GB", "A100-80GB", "H100", "H200", "B200"}
+DATASETS = {"J0": "pendulum_swingup.h5", "J1": "weak_pendulum.h5"}
+SKIP = ["**/.git", "**/.git/**", "**/__pycache__/**", "**/*.h5", "**/*.ckpt", "**/results/**", "**/logs/**",
+        "**/outputs/**", "**/wandb/**"]
+SMOKE = ["trainer.max_epochs=2", "+trainer.limit_train_batches=3", "+trainer.limit_val_batches=1",
+         "+trainer.enable_progress_bar=false"]
+
+if GPU not in BF16_GPUS:  # LeHami trains in bf16-mixed; a T4 has no bf16
+    raise SystemExit(f"SLD_GPU={GPU}: LeHami's bf16-mixed needs one of {sorted(BF16_GPUS)}")
+
+app = modal.App("sld-train")
+volume = modal.Volume.from_name("sld-train", create_if_missing=True, version=2)
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .pip_install("uv==0.11.7")
+    .env({"UV_PYTHON_DOWNLOADS": "never", "UV_PROJECT_ENVIRONMENT": f"{APP}/.venv"})
+    # dependencies first (rebuilt only when the lock or third_party changes), as in Modal's own uv_sync
+    .add_local_file(ROOT / "pyproject.toml", f"{APP}/pyproject.toml", copy=True)
+    .add_local_file(ROOT / "uv.lock", f"{APP}/uv.lock", copy=True)
+    .add_local_dir(ROOT / "third_party" / "LeHami", f"{APP}/third_party/LeHami", copy=True, ignore=SKIP)
+    .add_local_dir(ROOT / "third_party" / "stable-worldmodel", f"{APP}/third_party/stable-worldmodel", copy=True,
+                   ignore=SKIP)
+    .run_commands(f"cd {APP} && uv sync --frozen --no-install-project --compile-bytecode")
+    .env({"PATH": f"{APP}/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"})
+    # our code last: a change here rebuilds only this small layer
+    .add_local_dir(ROOT / "configs", f"{APP}/configs", copy=True)
+    .add_local_dir(ROOT / "src", f"{APP}/src", copy=True, ignore=["**/__pycache__/**", "**/*.egg-info/**"])
+    .run_commands(f"cd {APP} && uv pip install --no-deps -e .")
+)
+
+
+def _train(stage, arm, seed, device, extra, sub=""):
+    """In the container: datasets copied to local disk, checkpoints and caches on the Volume (under `sub`, so a
+    smoke run never mixes with the real run of the same key)."""
+    import shutil
+
+    from least_action_wm.run.train import DATA, Run, train
+
+    home = Path("/root/home")
+    (home / "datasets").mkdir(parents=True, exist_ok=True)
+    name = DATA[stage][0] + ".h5"
+    src = Path(VOL) / "datasets" / name
+    if not src.exists():
+        raise FileNotFoundError(f"{src} is missing: run the entrypoint once to upload data/{name}")
+    shutil.copy2(src, home / "datasets" / name)  # random reads of clips go to local disk, not the network
+    base = Path(VOL) / sub
+    for d in ("checkpoints", "logs"):
+        (base / d).mkdir(parents=True, exist_ok=True)
+        if not (home / d).exists():
+            (home / d).symlink_to(base / d)
+    out = train(Run(stage, arm, seed), home, spt_root=base / "spt", device=device, extra=extra)
+    volume.commit()
+    return str(out)
+
+
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=24 * 3600,
+              retries=modal.Retries(initial_delay=0.0, max_retries=2), single_use_containers=True)
+def train_gpu(stage: str, arm: str, seed: int):
+    return _train(stage, arm, seed, "gpu", [])
+
+
+@app.function(image=image, cpu=2.0, memory=8192, volumes={VOL: volume}, timeout=3600)
+def train_cpu(stage: str, arm: str, seed: int, extra: list[str]):
+    return _train(stage, arm, seed, "cpu", extra, sub="smoke")
+
+
+def upload(stages):
+    """Put the datasets the stages need on the Volume, once (they are not in git)."""
+    have = {e.path.split("/")[-1] for e in volume.listdir("/datasets")} if _exists("/datasets") else set()
+    todo = [DATASETS[s] for s in stages if DATASETS[s] not in have]
+    for name in todo:
+        if not (ROOT / "data" / name).exists():
+            raise SystemExit(f"data/{name} is missing locally: see docs/modal.md (generation)")
+    if todo:
+        with volume.batch_upload() as batch:
+            for name in todo:
+                batch.put_file(str(ROOT / "data" / name), f"/datasets/{name}")
+        print("uploaded:", ", ".join(todo))
+
+
+def _exists(path):
+    try:
+        volume.listdir(path)
+        return True
+    except Exception:  # noqa: BLE001 - the client raises NotFoundError (not exported in every version)
+        return False
+
+
+@app.local_entrypoint()
+def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False):
+    from least_action_wm.run.train import RUNS, epochs_of_last_launch
+
+    runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
+            and (not seeds or str(r.seed) in seeds.split(","))]
+    if smoke:
+        runs = runs[:1]
+    print(f"{'smoke CPU' if smoke else 'GPU ' + GPU}: {len(runs)} run(s): " + ", ".join(r.key for r in runs))
+    if not go:
+        print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
+        return
+    upload([stage])
+    if smoke:  # one epoch, then the same call to 2 epochs: the second launch must resume at epoch 1
+        r = runs[0]
+        print(train_cpu.remote(r.stage, r.arm, r.seed, SMOKE[1:] + ["trainer.max_epochs=1"]))
+        print(train_cpu.remote(r.stage, r.arm, r.seed, SMOKE))
+        log = b"".join(volume.read_file(f"/smoke/logs/{r.key}.log")).decode()
+        ran = epochs_of_last_launch(log)
+        print("second launch trained epochs", ran, "-> resume OK" if ran == [1] else "-> RESUME BROKEN")
+        if ran != [1]:
+            raise SystemExit(1)
+        return
+    for out in train_gpu.starmap([(r.stage, r.arm, r.seed) for r in runs]):
+        print("done:", out)

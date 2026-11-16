@@ -1,7 +1,7 @@
 # Lancer sur Modal (GPU loué)
 
-État au 16 novembre 2026 : client installé, compte relié (profil `fareszzz`), test CPU et test GPU T4 réussis (Tesla T4, 15 Go). Le lanceur d'entraînement
-J0/J1 reste à écrire (tâche 10) ; cette note dit sur quoi il peut s'appuyer.
+État au 16 novembre 2026 : client installé, compte relié (profil `fareszzz`), test CPU et test GPU T4 réussis (Tesla T4, 15 Go). Lanceur J0/J1
+écrit et testé (tâche 10, `scripts/modal_train.py`) : test de fumée sur processeur réussi le 16/11, puis disque supprimé.
 
 ## Prérequis (déjà faits)
 - Client : `uv pip install modal` dans `.venv`, déclaré dans l'extra `gpu` de `pyproject.toml` (`uv pip install -e ".[gpu]"`).
@@ -34,3 +34,24 @@ restée active : toujours vérifier `modal app list` après un lancement.
 - **Correctif MPS** : valable uniquement sur Mac. Sous CUDA, `autograd.grad(V.sum(), x)` est correct, mais le lanceur ne
   doit pas appliquer le patch par erreur.
 - Aucun entraînement réel sans feu vert de Captain.
+
+## Le lanceur J0/J1 (tâche 10)
+
+`scripts/modal_train.py` appelle `least_action_wm.run.train.train`, le même code que sur le Mac (`tests/test_train.py`).
+```bash
+.venv/bin/modal run scripts/modal_train.py --stage J0                  # affiche le plan, ne lance RIEN
+.venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go    # GPU payant : feu vert de Captain
+.venv/bin/modal run --detach scripts/modal_train.py --stage J1 --arms a0q --seeds 0,1 --go
+.venv/bin/modal run scripts/modal_train.py --smoke --go                # processeur, 1 époque puis reprise (centimes)
+```
+- **Jeux** : `data/pendulum_swingup.h5` (J0 : script de LeHami, arguments de `prepare_actuated_data.sh`) et
+  `data/weak_pendulum.h5` (J1 : `data/make_dataset.py`), envoyés une fois sur le Volume `sld-train` par le lanceur.
+- **Reprise** : un conteneur par run, relancé par Modal après une préemption ; il repart du `last.ckpt` le plus récent
+  du Volume. Un run fini n'est que republié (`best.ckpt`, `last.ckpt`, `config.yaml`, `done.json`).
+- **GPU** : `SLD_GPU=L40S` par défaut ; le T4 est refusé (LeHami entraîne en bf16).
+- **Fumée du 16/11** : image construite (uv sync sur notre `uv.lock`), jeu envoyé, 1 époque puis relance à 2 : la
+  relance n'a entraîné que l'époque 2 (« resume OK »), points publiés. Corrigé ensuite : le chemin du meilleur point
+  noté par Modal (`/__modal/volumes/<id>/…`) est ramené dans le cache du run.
+- **Nettoyer après** : `.venv/bin/modal volume delete sld-train --yes` (le stockage des Volumes est facturé, compté
+  une fois par jour, jusqu'à 4 jours après suppression) et vérifier `.venv/bin/modal app list` (rien en « running »).
+  Récupérer d'abord les points : `.venv/bin/modal volume get sld-train checkpoints/ runs/modal/`.

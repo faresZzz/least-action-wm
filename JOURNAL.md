@@ -320,3 +320,104 @@ du gradient à 8 départs, sans essayer d'autres nombres de départs.
   est nettement moins bon (99/160).
 - **À retenir pour la facture de J1** : un écart de moins d'environ 5 épisodes sur 80 entre deux planificateurs ou deux
   budgets ne se lit pas sur une seule graine du planificateur.
+
+## 2026-11-16 — tâche 9 : GRASP, règles écrites AVANT tout calcul en boucle fermée
+
+Écrites le 16/11 vers 12 h (heure de Captain), avant le premier épisode en boucle fermée avec GRASP. Tout se juge sur
+l'oracle (latent = (sin θ, cos θ, ω/ω₀), σ = 1), avec l'épisode, la forme « échéance » et λ = 0,1 gelés à la tâche 6.
+
+- **GRASP** (`planning/grasp.py`) suit `GRASPSolver.solve` du dépôt officiel le-wm-grasp (commit 94be3c4, MIT, cloné
+  dans `third_party/`) : états virtuels s₁ … s_{N−1} entre l'état observé et le but, partis de la droite ; un Adam sur
+  les états (pas lr_s) et les couples (pas lr_a) ; perte relâchée = Σ_t d(f(sg(s_t), u_t), s_{t+1}) + Σ_t d(f(sg(s_t),
+  u_t), g), l'état d'entrée de chaque pas coupé du gradient ; bruit de Langevin sur les états virtuels après chaque pas ;
+  toutes les I itérations, une synchro de G pas d'Adam (pas lr_sync) sur le déroulé complet, puis un Adam neuf. Ajouté
+  (protocole) : d = notre distance au but normalisée par σ, notre effort dans les deux pertes, projection dans
+  [−u_max, u_max] après chaque pas, plusieurs départs (plan précédent décalé de 2 blocs + tirages uniformes) dont on
+  garde le meilleur au coût complet, comme le gradient. Laissés de côté : la synchro par CEM et le calendrier de
+  décroissance (éteints par défaut dans le code officiel). Un pas de f = un bloc de 3 images ; sur l'oracle, f est la
+  vraie physique sur 3 images.
+- **Gardés tels quels du code officiel** : lr_s = 0,1, bruit 0,005, poids du but 1, rapport des pas lr_a : lr_sync = 1 : 10.
+- **Compteur** : un pas relâché coûte comme une itération du gradient (N pas d'un bloc avec rétropropagation, soit
+  3 déroulés de H images par départ) ; un pas de synchro aussi. Par décision : 3 × S × cycles × (I + G) déroulés, plus
+  l'évaluation finale de chaque départ (comme le gradient). Budget 1 = 1 200 puis 360 déroulés, soit 400 puis 120
+  « pas » (relâchés ou de synchro) à répartir entre les S départs.
+- **Grille au budget 1 (règle 7)** : cycles (10m, 3m) (le rapport 10 : 3 des budgets), I : G = 4 : 1 (le plus proche
+  du 50 : 10 officiel qui tombe juste), I + G = 40 / (S × m). (S, m) ∈ {(1, 1) ; (1, 2) ; (1, 4) ; (2, 1) ; (2, 2) ;
+  (2, 4) ; (4, 1) ; (4, 2) ; (8, 1)}, soit des cycles de 40, 20, 10 ou 5 pas. Pas des couples : (lr_a, lr_sync) ∈
+  {(0,005 ; 0,05) : les valeurs officielles telles quelles ; (0,02 ; 0,2) : les mêmes mises à l'échelle de nos couples,
+  × u_max = 4, ce qui redonne pour la synchro le pas gelé du gradient}. 18 réglages.
+- **Règle 7** : forme « échéance », λ = 0,1, sans bruit, 4 horizons × 20 départs, **deux graines du planificateur (0 et
+  1)** (le tirage bouge jusqu'à 4 épisodes sur 80, règle 6). On garde le réglage qui a le plus d'épisodes « tenu » sur
+  les 160. Égalité : le plus de départs (le moins de pas en série), puis les pas officiels tels quels.
+- **Règle 8, budgets ¼ et 4** (pas des couples retenus à la règle 7, même procédure, deux graines) : ¼ = 100 puis 30 pas,
+  (S, m) ∈ {(1, 1) ; (1, 2) ; (2, 1)} ; 4 = 1 600 puis 480 pas, (S, m) ∈ {(1, 1) ; (1, 4) ; (4, 1) ; (4, 4) ; (16, 1) ;
+  (16, 2) ; (32, 1)}. Mêmes cycles (10m, 3m), I : G = 4 : 1, I + G = (pas par départ) / (10m).
+- **Mesuré pour information, sans rien régler** : GRASP réglé comme le code officiel (1 départ, 750 pas, synchro de
+  10 pas toutes les 50, pas officiels ; 2,25 fois le budget de la 1ʳᵉ décision et 7,5 fois celui des suivantes), mêmes
+  conditions, deux graines ; le compte de pas réel par épisode.
+- **Lecture** : un écart de moins d'environ 5 épisodes sur 80 entre GRASP et le gradient ou le CEM ne se lit pas (règle 6).
+  Sur l'oracle, f est exact : ce réglage ne dit rien de la rivale « relaxation » (elle se juge sur les modèles appris, J1).
+
+## 2026-11-16 — tâche 9 : résultats de GRASP et valeurs gelées
+
+`scripts/task9_grasp.py` puis `scripts/task9_grasp.py niveaux`, tableaux dans `reports/task9_grasp.md`, épisodes bruts
+dans `runs/task9/` (ignoré). 38 + 2 réglages × 4 horizons × 20 épisodes × 2 graines, environ 2 h 30 sur le Mac (partagé
+avec la confirmation de CTE). Règles 7 et 8 appliquées telles qu'écrites.
+
+- **Règle 7, gelé au budget 1 : 1 départ, cycles (10, 3) de 32 pas relâchés + 8 pas de synchro, pas × u_max**
+  (lr_a 0,02, lr_sync 0,2) : tenu 53 + 52 = 105/160. Les pas officiels tels quels font nettement moins bien
+  (27 à 42/80) : sur nos couples en N·m, ils sont 4 fois trop petits. Avec les pas mis à l'échelle, les 9 partages
+  tiennent entre 93 et 105/160 ; plus de départs fait moins bien (4 départs : 97 et 98, 8 départs : 93), tout l'écart est à H = 9 et 21.
+- **Règle 8, gelé** : budget ¼ = 1 départ, cycles (10, 3) de 8 + 2 pas (80/160 : 40 à chaque graine, rien à H = 9
+  et 21) ; budget 4 = 4 départs, cycles (10, 3) de 32 + 8 pas, soit 4 copies du réglage du budget 1 (114/160).
+- **Réglage du code officiel, pour information** (1 départ, 750 pas, synchro de 10 pas toutes les 50, pas officiels ;
+  5,5 fois plus de pas par épisode à H = 42) : 53 + 55 = 108/160, à peine plus que le gelé.
+- **Lecture, sur la vraie physique seulement** : au budget 1, GRASP tient 105/160, le gradient 115/160 (règle 6) et
+  le CEM 53/80 à la graine 0 ; l'écart tient tout entier à H = 21 (12 à 13/20 pour GRASP, 18 pour le gradient). À 42 et
+  81 images, les trois tiennent 20/20. GRASP gagne avec le budget (80, 105, 114), comme le CEM et pas comme le gradient.
+  Effort médian des levés, graine 0 (H = 21 / 42 / 81) : 39,1 / 37,4 / 52,9, le plus élevé des trois planificateurs à
+  81 images (gradient 44,9, CEM équitable 27,1). Sur la vraie physique, f est exact : rien ici ne juge la rivale
+  « relaxation », qui se lit sur les modèles appris (J1).
+- **Pour J1** : GRASP a besoin d'un pas d'un bloc du modèle, `step(s, u)`, sur un état qu'on peut optimiser. Sur
+  l'oracle c'est (sin θ, cos θ, ω/ω₀) ; pour a0q ce sera (q, p), pour b0s et b3f les latents du contexte avec les
+  couples passés. `models/dynamics.py` n'offre pas encore ce pas : à écrire avant l'évaluation de J1 (trou ouvert).
+
+## 2026-11-16 — tâche 10 : configurations J0/J1 et lanceur Modal (fait sur le Mac, rien lancé sur Modal)
+
+Captain a demandé de faire la tâche 10 dans le même fil, « proprement, pour ne pas avoir de problèmes plus tard »
+(16/11, 11 h 06).
+
+- **Runs** (`run/train.py`, `RUNS`) : J0 = a0q et b0s, graine 0, sur le jeu de LeHami ; J1 = a0q, b0s et b3f, graines
+  0 à 4, sur le pendule faible (protocole, « Graines, tailles et budget »). Configurations de LeHami telles quelles
+  (35 époques, lot 32, bf16-mixed sur GPU) ; seuls changent le jeu, le découpage, la graine et le suffixe.
+- **Découpage** : J0 garde le fichier de LeHami (`split_pendulum_swingup_episode_srnn_K80_val.15_seed42.json`). J1 :
+  même commande `data_prep.py` que LeHami (episode_srnn, 70/15/15 %, 80 images, graine 42 du découpage, réglé par
+  précédent : LeHami), écrite dans `configs/` (630/135/135 épisodes). La graine 0 des données (protocole) reste celle
+  de la génération du jeu.
+- **Jeu de J0** : régénéré avec le script de LeHami et les arguments de `prepare_actuated_data.sh`, dans
+  `data/pendulum_swingup.h5` (ignoré par git), sha256 20616c1e…; l'empreinte d'origine 9ae8f830… ne se reproduit pas
+  avec nos bibliothèques HDF5 (écart déjà noté à la tâche 3 ; contenu identique à la sortie du script). Pendule faible :
+  005254c6…. `train.py` ne vérifie pas l'empreinte du manifeste.
+- **Deux faits vérifiés sur le Mac avant d'écrire le lanceur** (entraînement de a0q réduit à 3 lots par époque) :
+  1. stable-pretraining 0.1.8 n'écrit pas les points de sauvegarde dans le dossier de LeHami mais dans un dossier neuf
+     `$SPT_CACHE_DIR/runs/<date>/<heure>/<id>/checkpoints/` à chaque lancement : le lanceur cherche le `last.ckpt` le
+     plus récent là, avec un cache par run, puis copie `best.ckpt` et `last.ckpt` à côté du `config.yaml` de LeHami.
+  2. La reprise `resume_from` de LeHami restaure tout (optimiseur, programmateur, époque) : Lightning écrit « Restored
+     all states » et repart à l'époque suivante, bien que le Manager affiche `weights_only=True` (c'est le mode de
+     lecture sûr de torch.load, pas une reprise partielle).
+  Le meilleur point est lu dans l'état du rappel de sélection du dernier `last.ckpt` (il peut dater d'un lancement
+  précédent). Une `AttributeError` (`_thread.RLock`) s'affiche à la fermeture de chaque entraînement, code de sortie
+  0 : sans effet.
+- **Modal** (`scripts/modal_train.py`) : un conteneur par run, Volume `sld-train` (jeux, points de sauvegarde, caches,
+  journaux), jeu copié sur le disque local du conteneur, 24 h maximum, relance automatique après préemption (et 2
+  essais en cas d'erreur), conteneur neuf à chaque essai. Image : Python 3.12, `uv sync --frozen` sur notre `uv.lock`
+  avec `third_party/` copié sans `.git`. GPU par défaut L40S ; le T4 est refusé (pas de bf16). Sans `--go`, le script
+  affiche le plan et ne lance rien. Le correctif MPS reste dans LeHami : il est équivalent sous CUDA (même gradient).
+- **Pas encore vérifié** : l'image Modal n'a jamais été construite et rien n'a tourné sur Modal. Le test de fumée sur
+  processeur (`--smoke --go` : 1 époque, puis relance à 2 époques qui doit reprendre à l'époque 1, quelques centimes)
+  attend l'accord de Captain.
+- **Fumée sur Modal faite (16/11, accord de Captain à 11 h 37)** : image construite, jeu de J0 envoyé, 1 époque puis
+  relance à 2 époques : la relance n'a entraîné que l'époque 2, points publiés. Elle a révélé un défaut, corrigé :
+  Lightning note le meilleur point sous le montage interne du Volume (`/__modal/volumes/<id>/…`), qu'un autre
+  conteneur ne voit pas ; `publish` le ramène dans le cache du run (test dans les deux sens). Nettoyage demandé par
+  Captain : Volume `sld-train` supprimé, applications arrêtées. Modal n'a pas de commande pour effacer une image.

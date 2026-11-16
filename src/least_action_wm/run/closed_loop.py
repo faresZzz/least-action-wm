@@ -14,6 +14,7 @@ from least_action_wm.envs.pendulum import G, rollout_torch, simulate
 from least_action_wm.planning.cost import effort_cost, expand_blocks, goal_cost
 from least_action_wm.planning.cem import plan_cem
 from least_action_wm.planning.gd import plan_gd
+from least_action_wm.planning.grasp import plan_grasp
 
 W0 = math.sqrt(G)
 UPRIGHT = torch.tensor([0.0, -1.0, 0.0], dtype=torch.float64)
@@ -46,6 +47,12 @@ def horizon_at(shape, H, t):
     return H
 
 
+def oracle_step(z, u):
+    """GRASP's one block on the oracle: features (B, 3) and a torque (B,) held 3 frames -> features after the block."""
+    traj = rollout_torch(torch.atan2(z[:, 0], z[:, 1]), z[:, 2] * W0, u[:, None].expand(-1, HOLD))
+    return feats(traj[:, -1])
+
+
 def objective(states, H, shape, lam, n_starts):
     """(E*S, N) block torques -> (E*S,) costs from the observed states (E, 2), episode-major rows."""
     s0 = torch.as_tensor(states, dtype=torch.float64).repeat_interleave(n_starts, 0)
@@ -58,11 +65,13 @@ def objective(states, H, shape, lam, n_starts):
 
 
 def run(H, *, shape="fixed", lam=0.1, lr=0.4, iters=(100, 30), optimizer="adam", noise=0.0, starts=None,
-        n_starts=8, plan_seed=0, noise_seed=1, n_frames=EPISODE, planner="gd", samples=300, elites=30, budget=None):
+        n_starts=8, plan_seed=0, noise_seed=1, n_frames=EPISODE, planner="gd", samples=300, elites=30, budget=None,
+        grasp=None):
     """Returns states (E, n_frames + 1, 2) from the first decision on, and torques (E, n_frames).
 
-    planner "cem" uses `samples`, `elites` and `iters` (first decision, next ones); `budget` (planning.budget.Budget)
-    accumulates the predictor steps of all decisions and episodes.
+    planner "cem" uses `samples`, `elites` and `iters` (first decision, next ones); planner "grasp" uses `n_starts`,
+    `iters` (cycles) and the dict `grasp` (keywords of `plan_grasp`: interval, sync_steps, lr_a, ...); `budget`
+    (planning.budget.Budget) accumulates the predictor steps of all decisions and episodes.
     """
     starts = start_states() if starts is None else np.asarray(starts, float)
     E = len(starts)
@@ -83,6 +92,11 @@ def run(H, *, shape="fixed", lam=0.1, lr=0.4, iters=(100, 30), optimizer="adam",
             if planner == "cem":
                 prev, _, _ = plan_cem(obj, h // HOLD, U_MAX, prev=prev, samples=samples, iters=iters[k > 0],
                                       elites=elites, generator=gen, n_episodes=E)
+            elif planner == "grasp":
+                step = budget.wrap(oracle_step, HOLD) if budget else oracle_step
+                prev, _, _ = plan_grasp(obj, step, feats(torch.as_tensor(seen)), UPRIGHT, h // HOLD, U_MAX, lam=lam,
+                                        prev=prev, n_starts=n_starts, iters=iters[k > 0], generator=gen,
+                                        n_episodes=E, **(grasp or {}))
             else:
                 prev, _, _ = plan_gd(obj, h // HOLD, U_MAX, prev=prev, n_starts=n_starts, iters=iters[k > 0], lr=lr,
                                      generator=gen, n_episodes=E, optimizer=optimizer)

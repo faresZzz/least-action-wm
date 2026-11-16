@@ -19,6 +19,8 @@ clone_at https://github.com/galilai-group/stable-worldmodel.git "$TP/stable-worl
 # LeHami imports LeWorldModel from this exact path (it adds it to sys.path itself).
 clone_at https://github.com/lucas-maes/le-wm "$TP/LeHami/lehami/models/third_party/leworldmodel" \
   8edfeb336732b5f3ce7b8b210d0ba370a09e2cac
+# Official GRASP code (MIT): the source of planning/grasp.py, kept for reference, not imported.
+clone_at https://github.com/michael-psenka/le-wm-grasp.git "$TP/le-wm-grasp" 94be3c42aa2f0867c6cb1e38bda498b293b6921e
 
 PATCH="$ROOT/patches/lehami_mps.diff"
 if git -C "$TP/LeHami" apply --reverse --check "$PATCH" 2>/dev/null; then
