@@ -3,6 +3,7 @@
     .venv/bin/modal run scripts/modal_train.py --stage J0                 # prints the plan, launches NOTHING
     .venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go   # paid GPU: only with Captain's go-ahead
     .venv/bin/modal run scripts/modal_train.py --smoke --go               # CPU, 2 tiny epochs + resume (cents)
+    SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go   # same on the real GPU path (cents)
 
 Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
 the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
@@ -93,6 +94,11 @@ def train_cpu(stage: str, arm: str, seed: int, extra: list[str]):
     return _train(stage, arm, seed, "cpu", extra, sub="smoke")
 
 
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=1800)
+def train_gpu_smoke(stage: str, arm: str, seed: int, extra: list[str]):
+    return _train(stage, arm, seed, "gpu", extra, sub="smoke")
+
+
 def upload(stages):
     """Put the datasets the stages need on the Volume, once (they are not in git)."""
     have = {e.path.split("/")[-1] for e in volume.listdir("/datasets")} if _exists("/datasets") else set()
@@ -116,22 +122,26 @@ def _exists(path):
 
 
 @app.local_entrypoint()
-def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False):
+def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False,
+         gpu: bool = False):
     from least_action_wm.run.train import RUNS, epochs_of_last_launch
 
     runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
             and (not seeds or str(r.seed) in seeds.split(","))]
     if smoke:
         runs = runs[:1]
-    print(f"{'smoke CPU' if smoke else 'GPU ' + GPU}: {len(runs)} run(s): " + ", ".join(r.key for r in runs))
+    if gpu and not smoke:
+        raise SystemExit("--gpu only goes with --smoke (the real runs are always on the GPU)")
+    kind = ("smoke GPU " + GPU if gpu else "smoke CPU") if smoke else "GPU " + GPU
+    print(f"{kind}: {len(runs)} run(s): " + ", ".join(r.key for r in runs))
     if not go:
         print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
         return
     upload([stage])
     if smoke:  # one epoch, then the same call to 2 epochs: the second launch must resume at epoch 1
-        r = runs[0]
-        print(train_cpu.remote(r.stage, r.arm, r.seed, SMOKE[1:] + ["trainer.max_epochs=1"]))
-        print(train_cpu.remote(r.stage, r.arm, r.seed, SMOKE))
+        r, fn = runs[0], (train_gpu_smoke if gpu else train_cpu)
+        print(fn.remote(r.stage, r.arm, r.seed, SMOKE[1:] + ["trainer.max_epochs=1"]))
+        print(fn.remote(r.stage, r.arm, r.seed, SMOKE))
         log = b"".join(volume.read_file(f"/smoke/logs/{r.key}.log")).decode()
         ran = epochs_of_last_launch(log)
         print("second launch trained epochs", ran, "-> resume OK" if ran == [1] else "-> RESUME BROKEN")

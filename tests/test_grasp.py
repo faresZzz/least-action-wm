@@ -53,6 +53,21 @@ def test_state_fed_to_each_step_is_cut_from_the_gradient():
     assert not cuts_state_gradient(leaky_loss)
 
 
+# ---------- the effort weighs against the goal as in J (the goal distance is summed over N steps) ----------
+def effort_share(loss_fn, N=5):
+    torch.manual_seed(0)
+    s0, g, u, sv = torch.randn(3, 2), torch.randn(3, 2), torch.randn(3, N), torch.randn(3, N - 1, 2)
+    step = lambda s, u, *_: s + u[:, None]
+    return loss_fn(step, s0, sv, g, u, 1.0) - loss_fn(step, s0, sv, g, u, 0.0), effort_cost(u, 1.0), N
+
+
+def test_relaxed_effort_counts_n_times_like_the_goal():
+    extra, once, N = effort_share(relaxed_loss)
+    assert torch.allclose(extra, N * once, atol=1e-6)  # float32 loss of order 1
+    extra, once, N = effort_share(leaky_loss)  # broken: effort counted once, ~N times too light (found before J1)
+    assert not torch.allclose(extra, N * once, atol=1e-6)
+
+
 # ---------- planning ----------
 def test_grasp_bounds_are_never_exceeded():
     s0 = torch.zeros(1)  # goal 2 needs a total of 2 over 4 blocks; the bound 0.25 forbids it

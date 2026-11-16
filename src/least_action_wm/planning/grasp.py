@@ -8,7 +8,8 @@ the straight line; one Adam over the virtual states (lr_s) and the actions (lr_a
 where the state fed to every step is cut from the gradient (sg), so each step only backpropagates through itself;
 Langevin noise on the virtual states after every step; every `interval` steps a sync: `sync_steps` Adam steps
 (lr sync_lr) on the full rollout cost, then a fresh Adam for the relaxed phase. Added (protocol): d is our goal
-distance (normalised by sigma), our effort term enters both losses, every action is projected into [-u_max, u_max]
+distance (normalised by sigma), our effort term enters both losses (times N in the relaxed one, where the goal
+distance is summed over the N steps), every action is projected into [-u_max, u_max]
 after every step, and several starts (the shifted previous plan + uniform draws) run side by side, the best kept on
 the full cost, as in `plan_gd`. Left out: the CEM sync and the decay schedule (both off by default upstream).
 Same interface as `plan_gd`, plus `step` and the states.
@@ -38,7 +39,8 @@ def relaxed_loss(step, s0, sv, g, u, lam, sigma=1.0, sigma_min=0.0, goal_weight=
                 last.reshape(R * N))  # all N steps in one batch
     dyn = goal_cost(pred, s[:, 1:].reshape(R * N, D), sigma, sigma_min).view(R, N).sum(1)
     to_goal = goal_cost(pred, g.repeat_interleave(N, 0), sigma, sigma_min).view(R, N).sum(1)
-    return dyn + goal_weight * to_goal + effort_cost(u, lam)
+    # the goal distance is summed over the N steps, so the effort is too: same goal : effort weight as in J
+    return dyn + goal_weight * to_goal + N * effort_cost(u, lam)
 
 
 def plan_grasp(objective, step, s0, goal, n_blocks, u_max, *, lam, sigma=1.0, sigma_min=0.0, prev=None, n_starts=1,

@@ -43,6 +43,7 @@ restée active : toujours vérifier `modal app list` après un lancement.
 .venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go    # GPU payant : feu vert de Captain
 .venv/bin/modal run --detach scripts/modal_train.py --stage J1 --arms a0q --seeds 0,1 --go
 .venv/bin/modal run scripts/modal_train.py --smoke --go                # processeur, 1 époque puis reprise (centimes)
+SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go  # pareil sur le vrai chemin GPU (accord de Captain)
 ```
 - **Jeux** : `data/pendulum_swingup.h5` (J0 : script de LeHami, arguments de `prepare_actuated_data.sh`) et
   `data/weak_pendulum.h5` (J1 : `data/make_dataset.py`), envoyés une fois sur le Volume `sld-train` par le lanceur.

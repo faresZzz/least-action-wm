@@ -183,3 +183,38 @@ def test_relaunch_resumes_at_the_next_epoch(tmp_path, monkeypatch):
     monkeypatch.setattr(tr, "command", lambda run, device="gpu", resume=None, extra=(): real(run, device, None, extra))
     ran, _ = interrupted_then_relaunched(tmp_path / "broken")
     assert ran != [1]
+
+
+# ---------- the GPU smoke takes the GPU function, the CPU smoke the CPU one; --gpu alone is refused ----------
+class FakeFn:
+    def __init__(self, calls, name):
+        self.calls, self.name = calls, name
+
+    def remote(self, *args):
+        self.calls.append(self.name)
+
+
+class FakeVolume:
+    def read_file(self, path):
+        assert path.startswith("/smoke/")  # a smoke never reads the real runs
+        return [b"=== launch, resume_from=None\n[Epoch 0/2] done\n=== launch, resume_from=/a\n[Epoch 1/2] done\n"]
+
+
+def smoke_calls(mod, monkeypatch, gpu):
+    calls = []
+    monkeypatch.setattr(mod, "upload", lambda stages: None)
+    monkeypatch.setattr(mod, "volume", FakeVolume())
+    monkeypatch.setattr(mod, "train_cpu", FakeFn(calls, "cpu"))
+    monkeypatch.setattr(mod, "train_gpu_smoke", FakeFn(calls, "gpu"))
+    monkeypatch.setattr(mod, "train_gpu", FakeFn(calls, "real"))  # never reach the paid function from a test
+    mod.main.info.raw_f(go=True, smoke=True, gpu=gpu)
+    return calls
+
+
+def test_gpu_smoke_runs_on_the_gpu_function(monkeypatch):
+    pytest.importorskip("modal")
+    mod = load_modal_script("L4", monkeypatch)
+    assert smoke_calls(mod, monkeypatch, gpu=True) == ["gpu", "gpu"]  # one epoch, then the resumed launch
+    assert smoke_calls(mod, monkeypatch, gpu=False) == ["cpu", "cpu"]
+    with pytest.raises(SystemExit):
+        mod.main.info.raw_f(go=True, gpu=True)  # a real run never goes through the smoke function
