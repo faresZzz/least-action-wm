@@ -75,3 +75,64 @@ Chaque modification du protocole (et chaque valeur gelée) est datée ici. Le pr
 - Tests : coût nul au but seulement, insensible à l'échelle d'une dimension (et sensible sans σ), bornes jamais dépassées
   (et l'optimum libre est hors des bornes), gradient = différences finies à 10⁻⁸ près (gradient coupé : 17 %), solution fermée
   du système linéaire régularisé retrouvée (λ = 0,1, distinguée de λ = 0,5) ; test lent : levée à 51 images, échec à 21.
+
+## 2026-11-16 — tâche 6 : règles écrites AVANT tout calcul de boucle fermée
+
+Écrites le 16/11 à 00:00 (heure de Captain), avant le premier épisode en boucle fermée. Tout ce qui suit se juge sur l'oracle
+(latent = (sin θ, cos θ, ω/ω₀), σ = 1), jamais sur un modèle appris.
+
+- **Épisode** (protocole, J1) : 20 départs fixes (le 1ᵉʳ en bas au repos, 19 tirés avec la graine 1234, θ₀ ∈ ±0,3 rad,
+  ω₀ ∈ ±0,5 rad/s), 5 images de mouvement libre (couple nul), puis 150 images. Un plan toutes les 6 images (2 blocs joués),
+  couple borné à 4 N·m, plan suivant = plan précédent décalé de 2 blocs. Exécution sur le simulateur NumPy. Graine du
+  planificateur 0, graine du bruit 1, séparées. Les 20 épisodes d'une condition sont planifiés ensemble (un seul lot) :
+  chaque épisode garde ses propres départs et son meilleur départ, le résultat est le même qu'un par un, en plus rapide.
+- **Oracle bruité** : à chaque décision, l'oracle voit θ + ε, ε ~ N(0, s²), s = 0,011 puis 0,068 rad (erreur d'angle de la
+  sonde de LeHami) ; la vitesse est vue exacte (le protocole ne donne qu'une erreur d'angle).
+- **Trois formes du coût dans le temps** : « fixe » (but à H images de chaque décision, celle de LeHami) ; « échéance »
+  (but à l'image H comptée depuis la 1ʳᵉ décision ; l'horizon raccourcit, arrondi au multiple de 3 supérieur, jamais sous
+  6 images) ; « fin » (écart au but moyenné sur les K = min(10, H) dernières images de l'horizon, 10 images = « tenu »).
+- **Règle 1, réglage du gradient** (forme « fixe », λ = 0,1, sans bruit) : grille Adam pas ∈ {0,1 ; 0,2 ; 0,4 ; 0,8} ×
+  itérations (1ʳᵉ décision / suivantes) ∈ {(50, 15) ; (100, 30) ; (200, 60)}, plus L-BFGS (pas 1, (100, 30)). On garde le
+  réglage qui a le plus d'épisodes « tenu », sommés sur les 4 horizons (80 épisodes). Égalité : le moins d'itérations,
+  puis le pas le plus petit.
+- **Règle 2, forme du coût** (réglage de la règle 1, λ = 0,1, sans bruit) : la forme qui a le plus d'épisodes « tenu »
+  sur les 4 horizons ; égalité : le plus de « levé » ; encore égalité : « fixe » (le défaut du protocole).
+- **Règle 3, niveau de succès du chiffre de tête** (réglage et forme retenus, λ = 0,1) : « tenu » est atteignable si
+  l'oracle bruité à 0,068 rad tient au moins 5 épisodes sur 20 (le seuil de la porte de J1) à au moins un horizon. Alors le
+  chiffre de tête est « tenu ». Sinon, la question revient à Captain (protocole, portes précisées).
+- **Mesures de la tâche 6** (celles qui n'ont pas besoin d'un modèle) : levé, tenu, temps d'arrivée, part de l'énergie du
+  sommet, effort réel, signature du pompage, mode d'échec, planchers (couple nul, couples au hasard). L'écart à l'optimum
+  et le détour sont calculés sur la condition retenue (sans bruit, λ = 0,1 et λ = 0) : optimum de CasADi au même départ
+  (après les 5 images libres) et au même temps d'arrivée. Gramien, fidélité des sensibilités, contraction : tâche 7.
+- **Amendement, avant la grille (16/11, 00:40)** : en mettant au point la boucle, un seul départ (en bas au repos, H = 42,
+  réglages provisoires) a été joué avec les 3 formes : « fixe » et « fin » ne lèvent pas (13 et 15 % de l'énergie du
+  sommet), « échéance » lève à 4,3 s et tient. Régler le planificateur sur « fixe » le réglerait sur une forme qui échoue,
+  et la règle 1 choisirait alors par l'égalité (le moins d'itérations). L'ordre est donc inversé : **règle 2 d'abord** (forme
+  choisie avec les réglages provisoires, pas 0,4 et (100, 30)), **puis règle 1 sur la forme retenue**. Les règles elles-mêmes
+  ne changent pas. Ce départ unique est un essai de mise au point, pas un résultat : il est refait dans la grille.
+
+## 2026-11-16 — tâche 6 : résultats et valeurs gelées
+
+Script `scripts/task6_oracle.py`, tableau complet dans `reports/task6_oracle.md`, épisodes bruts dans `runs/task6/` (ignoré).
+72 conditions de 20 épisodes, environ 35 min sur le Mac (6 processus). Règles appliquées telles qu'écrites plus haut.
+
+- **Règle 2, forme du coût : « échéance » retenue** (tenu 55/80, contre 20 pour « fixe » et 21 pour « fin »). Par horizon,
+  « fixe » tient 20/20 à H = 9 et 0/20 à 21, 42 et 81 ; « fin » tient 20/20 à H = 9 seulement ; « échéance » tient 0, 15,
+  20, 20. Un horizon fixe court (0,9 s) lève donc le pendule en boucle fermée, à un effort plus élevé (45 contre 30 à 42 pour
+  l'échéance) : l'échec de l'horizon fixe dépend de l'horizon, il n'est pas général. « Échéance » échoue à H = 9 parce
+  qu'après l'échéance l'horizon reste à 6 images.
+- **Règle 1, planificateur : Adam, pas 0,2, itérations (50, 15)** (tenu 58/80). Les 12 réglages d'Adam tiennent entre
+  53 et 58 sur 80 : le choix est faiblement déterminé, l'écart tient dans quelques épisodes. L-BFGS (une mémoire commune à
+  tous les départs, raccourci noté dans `planning/gd.py`) ne tient rien (0/80, levé 21/80) : écarté.
+- **Règle 3, niveau du chiffre de tête : « tenu »**, mais de justesse. Avec l'oracle bruité à 0,068 rad, tenu 0, 5, 4 et
+  2 sur 20 aux horizons 9, 21, 42 et 81 : le seuil de 5 n'est atteint qu'à H = 21. À 0,011 rad : 0, 16, 20, 20 (comme sans
+  bruit). Même un modèle parfait qui lit l'angle aussi mal que LeHami passerait à peine la porte de J1.
+- **λ = 0** : tenu 0, 17, 20, 20, effort proche de λ = 0,1 (le terme d'effort pèse peu ici).
+- **Écart à l'optimum** (sans bruit, même départ, même temps d'arrivée) : médiane 4,9 fois l'optimum à H = 21, 1,6 à 42,
+  4,8 à 81 (λ = 0 : 4,1 ; 1,7 ; 5,3). Détour médian : −2, 0 et 1 demi-oscillation.
+- **Planchers** : couple nul et couples au hasard ne lèvent jamais (0/20) ; le hasard atteint en moyenne 87 % de l'énergie
+  du sommet.
+- **Valeurs gelées avant tout modèle appris** : forme « échéance », Adam pas 0,2, (50, 15) itérations, 8 départs, niveau
+  « tenu » ; niveaux de budget ¼, 1, 4 (inchangés) ; seuil de R² 0,5 (inchangé). **Pas gelées** : le plancher de σ (le
+  protocole ne donne aucune valeur de départ : trou signalé, à fixer à la tâche 7 quand σ est mesuré sur un modèle) et la
+  répartition du CEM (tâche 8, même procédure que la règle 1).
