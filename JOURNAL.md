@@ -484,3 +484,22 @@ recoupés entre JOURNAL, rapports, page et passation ; `block_step` dérivé à 
     (u = 0) : 0,060 / 0,240 / 0,040.
   - Plusieurs fenêtres sont très étroites (écart type 0,001 ou 0,002 sur des MAE de LeWM) : leur lecture est la
     question (3) à Captain. Le code d'évaluation est celui de LeHami ; le pont vers nos points reste à écrire.
+
+## 2026-11-16 — le pont vers l'évaluation de LeHami (porte de J0), vérifié de bout en bout sur le Mac
+
+`run/evaluate_j0.py` et `scripts/j0_evaluate.py` lancent les scripts de LeHami tels quels (`run_eval`,
+`dump_probe_fit_scatter`, `fit_capacity_probes` pour la table 1 ; `plan_pendulum_swingup` aux paliers R = 15, 9, 6 avec
+CEM 300 × 30 × 30 pour la table 2) sur nos `best.ckpt`, puis écrivent `j0_gate.md` (une ligne par cellule : nous,
+papier, dans ± 2 écarts types, compte pour la porte).
+
+- **Lecteurs validés sur les données brutes du papier** (`paper_figures/data/actuated_pendulum`, 3 graines) : ils
+  retrouvent les tables 1 et 2 imprimées. Table 2 à l'arrondi près (écart type de population, comme le carnet du
+  papier). Table 1 à 0,6 unité imprimée près : le papier imprime 2,9 pour le MLP θ de LeHami là où les données donnent
+  2,951 (arrondi du carnet, pas une erreur de lecture). Versions cassées qui échouent : sonde lue sur la partie
+  entraînement, tolérances θ et ω inversées.
+- **Fumée de bout en bout** (`runs/j0_smoke`, non suivi par git) : deux points minuscules (1 époque, 3 lots) puis toute
+  la chaîne avec 2 épisodes et 1 graine du planificateur. Tout tourne et le rapport s'écrit ; la porte dit « NON
+  franchie », ce qui est attendu pour des modèles non entraînés (preuve que la porte peut échouer).
+- **Durée mesurée sur le processeur du Mac** : 6 à 7 s par résolution pour LeHami, 42 à 68 s pour LeWM. La vraie table 2
+  fait 150 résolutions par palier et par modèle (2 paliers chacun), soit environ 35 min pour LeHami et 3,5 à 5,5 h
+  pour LeWM. À faire sur le GPU juste après l'entraînement, ou de nuit sur le Mac avec l'accord de Captain.
