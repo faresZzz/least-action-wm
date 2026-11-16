@@ -554,3 +554,20 @@ non suivi) et la porte dit « NON franchie », attendu pour des modèles non ent
   que soit la taille du modèle) : environ 40 min pour les deux modèles (début du conteneur 18 h 35, fin 19 h 17, moins
   la table 2). Table 2 : 17 à 28 s par palier pour 2 épisodes ; la vraie en fait 150, soit au plus ~1 h 45 sur L4 si
   tout le temps croît avec le nombre d'épisodes. Porte complète : au plus ~2 h 30 sur L4, sous le plafond de 4 h.
+
+## 2026-11-16 — quelle carte pour J0 : une époque complète chronométrée (accord de Captain, 19 h 51)
+
+`modal_train.py --bench` : une vraie époque de J0 par modèle (lots de 32 de LeHami, inchangés, bf16 mixte), chaque carte
+dans son dossier ; une mesure par carte, première époque comprise (démarrage inclus). Modal nettoyé ensuite.
+
+| Carte | $/h (GPU + 4 cœurs + 16 Go) | a0q / époque | b0s / époque | 35 époques a0q | 35 époques b0s | Total J0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| L4 | 1,12 | 186 s | 326 s | 1,81 h | 3,17 h | 5,55 $ |
+| L40S | 2,27 | 88 s | 137 s | 0,85 h | 1,33 h | 4,95 $ |
+| A100 40 Go | 2,42 | 141 s | 243 s | 1,37 h | 2,36 h | 9,01 $ |
+
+- **Retenu : L40S** (le défaut du lanceur) : la plus rapide et la moins chère au total ; 2,1 à 2,4 fois plus rapide que
+  la L4, ce qui dépasse son écart de prix (2,0). L'A100 est plus lente que la L40S sur ces petits lots. Sur L4, b0s
+  frôlerait le plafond de 4 h.
+- Première époque complète sur GPU : elle tourne pour les deux modèles (dernière vérification avant J0). Le chronométrage
+  a coûté environ 0,6 $.

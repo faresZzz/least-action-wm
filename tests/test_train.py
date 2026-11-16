@@ -252,3 +252,35 @@ def test_j0_gate_on_modal(monkeypatch, tmp_path):
     for bad in (dict(stage="J1"), dict(smoke=True), dict(arms="a0q")):
         with pytest.raises(SystemExit):
             mod.main.info.raw_f(go=True, evaluate=True, **bad)
+
+
+# ---------- the card benchmark: one full epoch per J0 arm, each card in its own folder, never with other modes ----------
+class FakeBenchFn:
+    def __init__(self, calls):
+        self.calls = calls
+
+    def remote(self, *args):
+        self.calls.append(args)
+
+
+class FakeBenchVolume:
+    def read_file(self, path):
+        assert path.startswith("/bench_L4/logs/")
+        return [b"[Epoch 0/1] done in 60s\n"]
+
+
+def test_bench_one_full_epoch_per_arm_in_its_own_folder(monkeypatch):
+    pytest.importorskip("modal")
+    mod = load_modal_script("L4", monkeypatch)
+    calls = []
+    monkeypatch.setattr(mod, "upload", lambda stages: None)
+    monkeypatch.setattr(mod, "volume", FakeBenchVolume())
+    monkeypatch.setattr(mod, "train_gpu_smoke", FakeBenchFn(calls))
+    monkeypatch.setattr(mod, "train_gpu", FakeFn([], "real"))
+    mod.main.info.raw_f(go=True, bench=True)
+    assert [c[1] for c in calls] == ["a0q", "b0s"]
+    assert all(c[3] == mod.BENCH and c[4] == "bench_L4" for c in calls)
+    assert not any("limit_train_batches" in x for x in mod.BENCH)  # a full epoch, LeHami's batch unchanged
+    for bad in (dict(smoke=True), dict(evaluate=True), dict(stage="J1")):
+        with pytest.raises(SystemExit):
+            mod.main.info.raw_f(go=True, bench=True, **bad)

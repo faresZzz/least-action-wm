@@ -6,6 +6,7 @@
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go   # same on the real GPU path (cents)
     .venv/bin/modal run --detach scripts/modal_train.py --evaluate --go   # J0 gate on the Volume's checkpoints (paid)
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go   # whole gate, tiny (cents)
+    SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --bench --go   # one full J0 epoch per arm on this card
 
 Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
 the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
@@ -31,6 +32,7 @@ SKIP = ["**/.git", "**/.git/**", "**/__pycache__/**", "**/*.h5", "**/*.ckpt", "*
         "**/outputs/**", "**/wandb/**"]
 SMOKE = ["trainer.max_epochs=2", "+trainer.limit_train_batches=3", "+trainer.limit_val_batches=1",
          "+trainer.enable_progress_bar=false"]
+BENCH = ["trainer.max_epochs=1", "+trainer.enable_progress_bar=false"]  # one full epoch, LeHami's batch unchanged
 
 if GPU not in BF16_GPUS:  # LeHami trains in bf16-mixed; a T4 has no bf16
     raise SystemExit(f"SLD_GPU={GPU}: LeHami's bf16-mixed needs one of {sorted(BF16_GPUS)}")
@@ -97,8 +99,8 @@ def train_cpu(stage: str, arm: str, seed: int, extra: list[str]):
 
 
 @app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=1800)
-def train_gpu_smoke(stage: str, arm: str, seed: int, extra: list[str]):
-    return _train(stage, arm, seed, "gpu", extra, sub="smoke")
+def train_gpu_smoke(stage: str, arm: str, seed: int, extra: list[str], sub: str = "smoke"):
+    return _train(stage, arm, seed, "gpu", extra, sub=sub)
 
 
 @app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=TIMEOUT_H * 3600)
@@ -148,13 +150,17 @@ def _exists(path):
 
 @app.local_entrypoint()
 def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False,
-         gpu: bool = False, evaluate: bool = False):
+         gpu: bool = False, evaluate: bool = False, bench: bool = False):
     from least_action_wm.run.train import RUNS, epochs_of_last_launch
 
     runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
             and (not seeds or str(r.seed) in seeds.split(","))]
     if evaluate and (stage != "J0" or arms or seeds or (smoke and not gpu)):
         raise SystemExit("--evaluate is the J0 gate: both J0 arms, on the GPU (with --smoke, add --gpu)")
+    if bench and (smoke or evaluate or stage != "J0"):
+        raise SystemExit("--bench times one full J0 epoch per arm on SLD_GPU, alone")
+    if bench:
+        print(f"bench GPU {GPU}: one full epoch of " + ", ".join(r.key for r in runs))
     if evaluate:
         print(f"J0 gate on GPU {GPU}" + (" (smoke: tiny checkpoints, 2 episodes, 1 planner seed)" if smoke else ""))
     if smoke and not evaluate:
@@ -167,6 +173,12 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
         return
     upload([stage])
+    if bench:  # its own folder per card: a finished 1-epoch run would otherwise only be republished on the next card
+        for r in runs:
+            train_gpu_smoke.remote(r.stage, r.arm, r.seed, BENCH, f"bench_{GPU}")
+            log = b"".join(volume.read_file(f"/bench_{GPU}/logs/{r.key}.log")).decode()
+            print(GPU, r.key, [l for l in log.splitlines() if "done in" in l])
+        return
     if evaluate:
         if smoke:  # tiny checkpoints of both J0 arms first, under smoke/
             for r in runs:
