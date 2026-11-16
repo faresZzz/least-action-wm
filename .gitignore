@@ -83,3 +83,6 @@ GEMINI.md
 /swm_home/
 *.egg-info/
 /docs/_artifact/
+
+# Compétence Modal installée par `modal skills install --claude -y` (2 Mo de docs, reproductible)
+/.claude/skills/modal/

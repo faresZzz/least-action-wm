@@ -22,6 +22,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# gpu : client Modal pour lancer les entraînements J0/J1 sur un GPU loué (voir docs/modal.md).
+gpu = [
+  "modal>=1.6",
+]
 dev = [
   "pre-commit>=3.7",
   "pytest",
