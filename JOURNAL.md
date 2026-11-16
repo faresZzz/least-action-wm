@@ -571,3 +571,28 @@ dans son dossier ; une mesure par carte, première époque comprise (démarrage 
   frôlerait le plafond de 4 h.
 - Première époque complète sur GPU : elle tourne pour les deux modèles (dernière vérification avant J0). Le chronométrage
   a coûté environ 0,6 $.
+
+## 2026-11-16 — à faire avant les prochains entraînements (demande de Captain, 21 h 51)
+
+- **Journalisation propre et suivie pendant les runs** : mesures détaillées à chaque époque (pertes par terme, rangs,
+  écarts types, normes de gradient, temps), dans un fichier lisible pendant le calcul, pour voir l'évolution et arrêter
+  tôt si les résultats sont aberrants ou si une erreur apparaît, au lieu de brûler le budget jusqu'à la fin.
+- **Garde-fou intégré au lanceur** : celui de J0 (`runs/j0_guard.py`, non suivi, ajouté pendant le run : arrêt sur
+  NaN/inf ou erreur de prédiction > 2 × son meilleur deux époques de suite, alerte sans arrêt après 15 min sans époque)
+  devient une partie de `scripts/modal_train.py`, testée dans les deux sens, avant J1.
+
+## 2026-11-16 — J0 : entraînements sur L40S et porte FRANCHIE (feu vert de Captain, 21 h 05)
+
+- **Entraînements** (`--stage J0 --go`, L40S, 21 h 05 → 22 h 46) : 35/35 époques chacun, sans coupure ni reprise.
+  a0q : 120 s par époque (le chronométrage disait 88 s), erreur de prédiction de validation 0,084 → 0,042 (meilleure
+  0,0415, époque 30). b0s : 145 s par époque, 0,155 → 0,016 (encore en baisse à la fin). Garde-fou (`runs/j0_guard.py`)
+  jamais déclenché. Coût ≈ 6 $ (71 + 87 min de L40S).
+- **Porte** (`--evaluate --go`, L40S, 22 h 48 → 23 h 48, ≈ 2,3 $) : rapport `reports/j0_gate.md`, travail dans
+  `runs/j0_eval/` (non suivi). **Les 12 cases qui décident sont dans ± 2 écarts types du papier : porte franchie.**
+  Table 2 : a0q 0,573 / 0,547 / 0,360 (papier 0,480 / 0,527 / 0,304) ; b0s 0,813 / 0,160 / 0,173 (papier 0,800 /
+  0,184 / 0,142). R²(ω) : a0q 0,482 / 0,876 / 0,988 (papier 0,491 / 0,889 / 0,987) ; b0s −0,013 / −0,104 / −0,011
+  (papier −0,014 / −0,103 / −0,011). Cases rapportées sans décider : 10 sur 12 dans la fenêtre ; les 2 ratées sont
+  celles qu'on attendait trop étroites (MAE ω ridge de a0q 1,173 contre 1,168 ± 0,001 ; MAE θ kNN de b0s 1,087 contre
+  1,100 ± 0,000).
+- **Après** : points rapatriés (`runs/modal/checkpoints/`, caches dans `runs/modal_spt/`, non suivis), Volume supprimé,
+  aucune app ni conteneur en cours. Coût total de J0 ≈ 8,3 $ (plus ≈ 1,5 $ d'essais et de chronométrage dans la journée).
