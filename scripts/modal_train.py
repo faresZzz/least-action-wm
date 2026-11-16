@@ -4,6 +4,8 @@
     .venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go   # paid GPU: only with Captain's go-ahead
     .venv/bin/modal run scripts/modal_train.py --smoke --go               # CPU, 2 tiny epochs + resume (cents)
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go   # same on the real GPU path (cents)
+    .venv/bin/modal run --detach scripts/modal_train.py --evaluate --go   # J0 gate on the Volume's checkpoints (paid)
+    SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go   # whole gate, tiny (cents)
 
 Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
 the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
@@ -99,6 +101,29 @@ def train_gpu_smoke(stage: str, arm: str, seed: int, extra: list[str]):
     return _train(stage, arm, seed, "gpu", extra, sub="smoke")
 
 
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=TIMEOUT_H * 3600)
+def evaluate_gpu(sub: str, n_eval: int, planner_seeds: int):
+    """J0 gate (run/evaluate_j0.py) on the J0 best.ckpt of the Volume; work on local disk (LeHami's scripts link the
+    data set), then copied to <sub>/j0_eval on the Volume, even when a script fails, with its eval.log."""
+    import shutil
+
+    from least_action_wm.run.evaluate_j0 import evaluate
+    from least_action_wm.run.train import DATA, RUNS
+
+    base, work = Path(VOL) / sub, Path("/root/j0_eval")
+    work.mkdir(parents=True, exist_ok=True)
+    name = DATA["J0"][0] + ".h5"
+    shutil.copy2(Path(VOL) / "datasets" / name, work / name)
+    ckpts = {r.arm: base / "checkpoints" / r.ckpt_dir_name / "best.ckpt" for r in RUNS["J0"]}
+    try:
+        evaluate(ckpts, work / name, work, "cuda", n_eval, planner_seeds)
+    finally:
+        shutil.copytree(work, base / "j0_eval", dirs_exist_ok=True, symlinks=True,
+                        ignore=shutil.ignore_patterns("*.h5", "home"))
+        volume.commit()
+    return (work / "j0_gate.md").read_text()
+
+
 def upload(stages):
     """Put the datasets the stages need on the Volume, once (they are not in git)."""
     have = {e.path.split("/")[-1] for e in volume.listdir("/datasets")} if _exists("/datasets") else set()
@@ -123,12 +148,16 @@ def _exists(path):
 
 @app.local_entrypoint()
 def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False,
-         gpu: bool = False):
+         gpu: bool = False, evaluate: bool = False):
     from least_action_wm.run.train import RUNS, epochs_of_last_launch
 
     runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
             and (not seeds or str(r.seed) in seeds.split(","))]
-    if smoke:
+    if evaluate and (stage != "J0" or arms or seeds or (smoke and not gpu)):
+        raise SystemExit("--evaluate is the J0 gate: both J0 arms, on the GPU (with --smoke, add --gpu)")
+    if evaluate:
+        print(f"J0 gate on GPU {GPU}" + (" (smoke: tiny checkpoints, 2 episodes, 1 planner seed)" if smoke else ""))
+    if smoke and not evaluate:
         runs = runs[:1]
     if gpu and not smoke:
         raise SystemExit("--gpu only goes with --smoke (the real runs are always on the GPU)")
@@ -138,6 +167,18 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
         return
     upload([stage])
+    if evaluate:
+        if smoke:  # tiny checkpoints of both J0 arms first, under smoke/
+            for r in runs:
+                print(train_gpu_smoke.remote(r.stage, r.arm, r.seed, SMOKE))
+        out = ROOT / "runs" / ("j0_eval_smoke" if smoke else "j0_eval")
+        out.mkdir(parents=True, exist_ok=True)
+        text = evaluate_gpu.remote("smoke" if smoke else "", *((2, 1) if smoke else (50, 3)))
+        (out / "j0_gate.md").write_text(text)
+        if not smoke:
+            (ROOT / "reports" / "j0_gate.md").write_text(text)
+        print(text)
+        return
     if smoke:  # one epoch, then the same call to 2 epochs: the second launch must resume at epoch 1
         r, fn = runs[0], (train_gpu_smoke if gpu else train_cpu)
         print(fn.remote(r.stage, r.arm, r.seed, SMOKE[1:] + ["trainer.max_epochs=1"]))

@@ -17,14 +17,15 @@ def _cem(samples):
     return dict(planner="cem", samples=samples, elites=samples // 10, iters=(10, 3))
 
 
-def _grasp(starts, interval, sync):
-    return dict(planner="grasp", n_starts=starts, iters=(10, 3),
+def _grasp(starts, interval, sync, iters=(10, 3)):
+    return dict(planner="grasp", n_starts=starts, iters=iters,
                 grasp=dict(interval=interval, sync_steps=sync, lr_a=0.02, sync_lr=0.2))
 
 
 GD = {"¼": _gd(5, (20, 6)), "1": _gd(8, (50, 15)), "4": _gd(40, (40, 12))}  # rules 1, 5, 6
 CEM = {"¼": _cem(30), "1": _cem(120), "4": _cem(480)}  # rules 4, 5
-GRASP = {"¼": _grasp(1, 8, 2), "1": _grasp(1, 32, 8), "4": _grasp(4, 32, 8)}  # rules 7, 8
+# rules 7, 8, redone on 16/11 once the effort counts N times in the relaxed loss (budget 1 changed, ¼ and 4 did not)
+GRASP = {"¼": _grasp(1, 8, 2), "1": _grasp(2, 4, 1, (40, 12)), "4": _grasp(4, 32, 8)}
 CEM_LEHAMI = dict(planner="cem", samples=300, elites=30, iters=(30, 30))  # reference, J1 only
 
 

@@ -14,4 +14,5 @@ def test_every_frozen_planner_costs_its_budget():
 
 def test_frozen_values_are_the_journal_ones():
     assert fz.SHAPE == "deadline" and fz.GD["1"]["lr"] == 0.2 and fz.CEM["1"]["elites"] == 12
-    assert fz.GRASP["1"]["grasp"] == dict(interval=32, sync_steps=8, lr_a=0.02, sync_lr=0.2)
+    assert fz.GRASP["1"]["grasp"] == dict(interval=4, sync_steps=1, lr_a=0.02, sync_lr=0.2)  # after the effort fix
+    assert fz.GRASP["1"]["n_starts"] == 2 and fz.GRASP["1"]["iters"] == (40, 12)

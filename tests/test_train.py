@@ -218,3 +218,37 @@ def test_gpu_smoke_runs_on_the_gpu_function(monkeypatch):
     assert smoke_calls(mod, monkeypatch, gpu=False) == ["cpu", "cpu"]
     with pytest.raises(SystemExit):
         mod.main.info.raw_f(go=True, gpu=True)  # a real run never goes through the smoke function
+
+
+# ---------- the J0 gate on Modal: both arms, full size unless smoke, never on a CPU smoke or another stage ----------
+class FakeEval:
+    def __init__(self, calls):
+        self.calls = calls
+
+    def remote(self, *args):
+        self.calls.append(("eval",) + args)
+        return "porte"
+
+
+def gate_calls(mod, monkeypatch, tmp_path, smoke):
+    calls = []
+    (tmp_path / "reports").mkdir(exist_ok=True)
+    monkeypatch.setattr(mod, "ROOT", tmp_path)  # the gate report lands in tmp, not in the repo
+    monkeypatch.setattr(mod, "upload", lambda stages: None)
+    monkeypatch.setattr(mod, "train_gpu_smoke", FakeFn(calls, "gpu"))
+    monkeypatch.setattr(mod, "train_gpu", FakeFn(calls, "real"))
+    monkeypatch.setattr(mod, "evaluate_gpu", FakeEval(calls))
+    mod.main.info.raw_f(go=True, smoke=smoke, gpu=smoke, evaluate=True)
+    return calls
+
+
+def test_j0_gate_on_modal(monkeypatch, tmp_path):
+    pytest.importorskip("modal")
+    mod = load_modal_script("L4", monkeypatch)
+    assert gate_calls(mod, monkeypatch, tmp_path, smoke=True) == ["gpu", "gpu", ("eval", "smoke", 2, 1)]
+    assert not (tmp_path / "reports" / "j0_gate.md").exists()  # a smoke never overwrites the real report
+    assert gate_calls(mod, monkeypatch, tmp_path, smoke=False) == [("eval", "", 50, 3)]
+    assert (tmp_path / "reports" / "j0_gate.md").read_text() == "porte"
+    for bad in (dict(stage="J1"), dict(smoke=True), dict(arms="a0q")):
+        with pytest.raises(SystemExit):
+            mod.main.info.raw_f(go=True, evaluate=True, **bad)

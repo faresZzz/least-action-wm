@@ -523,3 +523,34 @@ pour que chaque brique soit solide et qu'une erreur nouvelle vienne forcément d
   `gate(cells=("table2", "r2_omega"))`). Rapportées sans décider : les 12 autres cases de la table 1, MAE θ et MAE ω
   des 3 sondes pour les 2 modèles, dont les fenêtres sont souvent trop étroites pour une seule graine (écart type
   0,001 à 0,002 sur les MAE ω de LeWM, 0,0 sur la MAE θ du kNN de LeWM).
+
+## 2026-11-16 — GRASP refait avec l'effort compté N fois (résultats, valeurs gelées)
+
+`scripts/task9_grasp.py` puis `niveaux`, lancés à 16 h 14 (nohup + caffeinate), finis vers 17 h 46 ; tableaux dans
+`reports/task9_grasp.md` (l'ancienne version reste dans git, commit c3df9ce), épisodes dans `runs/task9/`, anciens dans
+`runs/task9_effort_x1/`. Règles 7 et 8 appliquées telles qu'écrites.
+
+- **Règle 7, gelé au budget 1 : 2 départs, cycles (40, 12) de 4 pas relâchés + 1 de synchro, pas × u_max** : tenu
+  106/160, à égalité avec l'ancien gelé (1 départ, 32 + 8, 106/160 lui aussi) ; le départage de la règle (le plus de
+  départs) choisit 2 départs. Les 18 réglages bougent de 0 à 8 sur 160, sous le bruit d'une graine (règle 6).
+- **Règle 8 : budgets ¼ et 4 inchangés** (1 départ, 8 + 2, 80/160 ; 4 départs, 32 + 8, 114/160).
+- **L'effort baisse nettement, comme attendu.** Même réglage, avant puis après (code officiel, pour information) :
+  effort médian des levés 83,3 → 57,8 à H = 21 et 73,0 → 53,0 à H = 81 (−30 %), tenu 108 → 105/160. Gelé à gelé, à
+  H = 81 : 52,9 → 42,7, sous le gradient (44,9), au-dessus du CEM équitable (27,1). GRASP n'est plus le planificateur
+  le plus dépensier à 81 images ; le défaut expliquait bien une part de son effort.
+- `planning/frozen.py` reprend les sorties du calcul (vérifié égal à `runs/task9/frozen*.json`), test mis à jour.
+
+## 2026-11-16 — fumée GPU de toute la porte de J0 (accord de Captain pour un petit test GPU, 15 h 50)
+
+`SLD_GPU=L4 modal_train.py --smoke --gpu --evaluate --go` : deux points minuscules (a0q, b0s), puis les tables 1 et 2 de
+LeHami sur GPU avec 2 épisodes et 1 graine du planificateur. Tout tourne ; le rapport s'écrit (`runs/j0_eval_smoke/`,
+non suivi) et la porte dit « NON franchie », attendu pour des modèles non entraînés. Modal nettoyé ensuite.
+
+- **Un premier essai a été coupé** (16 h 22 – 17 h 24) : la session qui l'avait lancé s'est fermée, Modal a annulé
+  l'évaluation (« local client disconnected »). Relancé avec nohup + caffeinate ; un `modal run` qui attend un résultat
+  doit toujours être détaché ainsi (noté dans `docs/modal.md`).
+- **Attente des cartes** : à cette heure, chaque appel a attendu une L4 libre (jusqu'à 26 min).
+- **Durées mesurées sur L4** : la table 1 est un coût fixe (sondes ajustées sur les 630 épisodes d'entraînement, quelle
+  que soit la taille du modèle) : environ 40 min pour les deux modèles (début du conteneur 18 h 35, fin 19 h 17, moins
+  la table 2). Table 2 : 17 à 28 s par palier pour 2 épisodes ; la vraie en fait 150, soit au plus ~1 h 45 sur L4 si
+  tout le temps croît avec le nombre d'épisodes. Porte complète : au plus ~2 h 30 sur L4, sous le plafond de 4 h.

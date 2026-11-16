@@ -44,6 +44,8 @@ restée active : toujours vérifier `modal app list` après un lancement.
 .venv/bin/modal run --detach scripts/modal_train.py --stage J1 --arms a0q --seeds 0,1 --go
 .venv/bin/modal run scripts/modal_train.py --smoke --go                # processeur, 1 époque puis reprise (centimes)
 SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go  # pareil sur le vrai chemin GPU (accord de Captain)
+.venv/bin/modal run --detach scripts/modal_train.py --evaluate --go  # porte de J0 sur les points du Volume (payant)
+SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go  # toute la porte en miniature
 ```
 - **Jeux** : `data/pendulum_swingup.h5` (J0 : script de LeHami, arguments de `prepare_actuated_data.sh`) et
   `data/weak_pendulum.h5` (J1 : `data/make_dataset.py`), envoyés une fois sur le Volume `sld-train` par le lanceur.
@@ -51,6 +53,12 @@ SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go  # pare
   du Volume. Le meilleur point est cherché sur tous les lancements du run (Lightning oublie son meilleur score quand
   le dossier change). Plafond 4 h par run et 1 réessai (à réajuster après la mesure de J0) ; les runs sont lancés
   avec `spawn`, ils continuent si le Mac dort. Un run fini n'est que republié (`best.ckpt`, `last.ckpt`, `config.yaml`, `done.json`).
+- **Porte de J0** (`--evaluate`) : les tables 1 et 2 de LeHami sur les `best.ckpt` de J0 du Volume, sur GPU ; le
+  travail est copié sous `j0_eval/` du Volume (même en cas d'échec, avec `eval.log`), le rapport écrit dans
+  `reports/j0_gate.md`. En fumée : petits points des deux modèles, 2 épisodes, 1 graine, rapport dans `runs/j0_eval_smoke/`.
+- **Piège** : un `modal run` sans `--detach` meurt avec le terminal ou la session qui l'a lancé (Modal annule alors
+  l'appel en cours). La porte attend son résultat : la lancer avec `nohup caffeinate -i …`.
+- **Piège** : même sans `--go`, `modal run` recrée un Volume `sld-train` vide ; le supprimer après un simple affichage du plan.
 - **GPU** : `SLD_GPU=L40S` par défaut ; le T4 est refusé (LeHami entraîne en bf16).
 - **Fumée du 16/11** : image construite (uv sync sur notre `uv.lock`), jeu envoyé, 1 époque puis relance à 2 : la
   relance n'a entraîné que l'époque 2 (« resume OK »), points publiés. Corrigé ensuite : le chemin du meilleur point
