@@ -250,3 +250,46 @@ conditions de 20 épisodes, environ 25 min sur le Mac. Règle 4 appliquée telle
   en secondes de GPU (J1).
 - **Valeur gelée avant tout modèle appris** : CEM équitable 120 candidats, 12 élites, (10, 3) itérations au budget 1.
   **Reste ouvert** : la répartition aux budgets ¼ et 4 (gradient et CEM), voir la règle ci-dessus.
+
+## 2026-11-16 — tâche 8 (suite) : les deux trous fermés, règle écrite AVANT le calcul
+
+Captain a demandé de fermer les deux trous ouverts (16/11, 10 h 31).
+
+- **Trou « a0q 13 pas contre 8 » : fermé, ce n'était pas un écart.** `num_preds` ne compte pas les pas de déroulé : il
+  fixe la longueur du clip T = history_size + num_preds. Le nombre de pas supervisés se calcule dans le `_forward` de
+  chaque modèle (`models/lehami/builders.py`) : LeHami part de l'ancre de son gabarit causal de 4 images et garde 2
+  images après sa dernière cible, d'où T = 14 → 14 − 1 − 2 − 3 = 8 pas ; LeWM b0s déroule après ses 3 images de
+  contexte, T = 11 → 8 pas ; b3f, T = 13 dont 2 mangées par la fenêtre de 3 images → 8 pas. Les commentaires des trois
+  configurations le disent aussi. Le protocole est donc juste : mêmes 8 pas. `tests/test_supervised_steps.py` le
+  vérifie sur les fichiers de LeHami, et échoue si a0q prend num_preds = 8.
+- **Trou « répartition aux budgets ¼ et 4 » : règle 5, écrite avant le calcul.** Pas d'Adam (0,2), forme « échéance »,
+  λ = 0,1, sans bruit, 4 horizons × 20 départs, graine 0 : la même procédure que les règles 1 et 4. Le budget 1 reste
+  gelé tel quel (gradient 8 départs (50, 15), CEM 120 candidats (10, 3)).
+  - Budget par décision : ¼ → 300 puis 90 déroulés ; 4 → 4 800 puis 1 440 (gradient : départs × itérations × 3).
+  - Gradient, ¼ : départs ∈ {1 ; 2 ; 5 ; 10}, itérations (100, 30), (50, 15), (20, 6), (10, 3).
+    Gradient, 4 : départs ∈ {16 ; 32 ; 40 ; 80 ; 160}, itérations (100, 30), (50, 15), (40, 12), (20, 6), (10, 3).
+  - CEM, ¼ : candidats ∈ {6 ; 10 ; 15 ; 30}, itérations (50, 15), (30, 9), (20, 6), (10, 3).
+    CEM, 4 : candidats ∈ {48 ; 96 ; 160 ; 240 ; 480}, itérations (100, 30), (50, 15), (30, 9), (20, 6), (10, 3).
+    Élites : 10 % des candidats, arrondi, au moins 2 (règle 4).
+  - Comme pour la règle 4, les grilles vont de (100, 30) à (10, 3) itérations, dans le rapport 10 : 3 de la 1ʳᵉ
+    décision aux suivantes, avec des répartitions qui tombent juste (nombres entiers).
+  - Choix, pour chaque planificateur et chaque niveau : le plus d'épisodes « tenu » sur 80 ; égalité : le moins
+    d'itérations (précédent : règles 1 et 4).
+
+## 2026-11-16 — tâche 8 (suite) : résultats de la règle 5 et valeurs gelées
+
+`scripts/task8_cem.py niveaux`, tableau ajouté à `reports/task8_cem.md`, 18 répartitions × 4 horizons × 20 épisodes,
+environ 25 min sur le Mac. Règle 5 appliquée telle qu'écrite.
+
+- **Gelé, budget ¼** : gradient 5 départs, (20, 6) itérations (tenu 61/80) ; CEM 30 candidats, 3 élites, (10, 3)
+  (tenu 51/80).
+- **Gelé, budget 4** : gradient 40 départs, (40, 12) itérations (tenu 57/80, à égalité avec 16 départs (100, 30),
+  départagé par le moins d'itérations) ; CEM 480 candidats, 48 élites, (10, 3) (tenu 57/80).
+- **Lecture, sur l'oracle seulement** : le CEM gagne avec le budget (51, 53, 57 sur 80 aux niveaux ¼, 1, 4) ; le
+  gradient non (61, 58, 57). Tous les écarts tiennent à H = 9 et 21 : aux horizons de la facture (42 et 81), les
+  répartitions retenues tiennent 20/20 aux trois niveaux. Sur la vraie physique, la facture ne distingue donc rien :
+  elle ne prendra son sens que sur les modèles appris, plus difficiles. Le CEM retenu a partout le moins d'itérations
+  de sa grille (10, 3) : plus de candidats vaut mieux que plus d'itérations, à tous les budgets.
+- **À évaluer (pas adopté, règle 26)** : au budget ¼, le gradient à 5 départs et (20, 6) tient plus que le gradient
+  gelé au budget 1 (8 départs, (50, 15)). La règle 1 n'avait pas essayé d'autres nombres de départs. Le gelé du budget 1
+  reste tel quel ; seul Captain peut le rouvrir.
