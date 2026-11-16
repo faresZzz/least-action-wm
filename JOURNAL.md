@@ -503,3 +503,23 @@ papier, dans ± 2 écarts types, compte pour la porte).
 - **Durée mesurée sur le processeur du Mac** : 6 à 7 s par résolution pour LeHami, 42 à 68 s pour LeWM. La vraie table 2
   fait 150 résolutions par palier et par modèle (2 paliers chacun), soit environ 35 min pour LeHami et 3,5 à 5,5 h
   pour LeWM. À faire sur le GPU juste après l'entraînement, ou de nuit sur le Mac avec l'accord de Captain.
+
+## 2026-11-16 — réponses de Captain aux 3 questions avant J0 (15 h 50), règles écrites AVANT leurs calculs
+
+Règle générale de Captain (15 h 50) : un défaut connu se corrige tout de suite, même dans une pièce pas encore utilisée,
+pour que chaque brique soit solide et qu'une erreur nouvelle vienne forcément du dernier ajout.
+
+- **(1) Fumée GPU de la vraie image : oui.** `modal_train.py --smoke --gpu` (carte L4, mêmes 3 lots par époque que la
+  fumée processeur, 1 époque puis relance à 2, rangée sous smoke/), puis suppression du Volume et `modal app list`.
+- **(2) GRASP, poids de l'effort dans la perte relâchée : corrigé maintenant.** L'écart au but y est sommé sur les N pas
+  et l'effort ne l'était qu'une fois ; l'effort est maintenant multiplié par N (`relaxed_loss`), ce qui redonne le
+  rapport but : effort de J. La synchro, sur le déroulé complet, ne change pas. **Règle (écrite avant le calcul)** : les
+  règles 7 et 8 de la tâche 9 sont refaites telles qu'écrites (mêmes 18 réglages au budget 1, mêmes grilles aux budgets
+  ¼ et 4, deux graines, même départage), ainsi que le réglage du code officiel pour information ; les anciens épisodes
+  vont dans `runs/task9_effort_x1/` (non suivi) et ne sont pas réutilisés. Les nouveaux réglages gelés remplacent les
+  anciens dans `planning/frozen.py`, même s'ils sont moins bons ; on rapporte côte à côte les tenus et l'effort médian
+  avant et après. Environ 2 h 30 sur le Mac (nohup + caffeinate).
+- **(3) Porte de J0 : décident les 6 succès de la table 2 et les 6 R²(ω) de la table 1** (défaut de
+  `gate(cells=("table2", "r2_omega"))`). Rapportées sans décider : les 12 autres cases de la table 1, MAE θ et MAE ω
+  des 3 sondes pour les 2 modèles, dont les fenêtres sont souvent trop étroites pour une seule graine (écart type
+  0,001 à 0,002 sur les MAE ω de LeWM, 0,0 sur la MAE θ du kNN de LeWM).
