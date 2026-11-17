@@ -794,3 +794,14 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   grande en haut. Au plan d'analyse de J1, avec la fidélité sur le plan optimal.
 - Sondes (procédure A) sauvegardées : `runs/j0_close/probe_a0q.pt`, `probe_b0s.pt` (mêmes erreurs qu'à 13 h 42 : refit
   déterministe).
+
+## 2026-11-17 — banc « plusieurs entraînements par carte » : règle écrite AVANT le lancement (Captain, 15 h 26 : « oui tu peux lancer le banc sur modal »)
+
+- **Quoi** : `modal_train.py --bench-k b3f:1,2,4,6` ; L40S, 16 cœurs, 32 Go ; k entraînements de b3f côte à côte
+  (graines 100+, réglages du papier inchangés, lot de 32), 200 pas chacun ; 10 min au plus (≈ 0,5 $ au plus), pas de
+  réessai, Modal vidé ensuite.
+- **Lecture** : vitesse d'un entraînement = dernier « it/s » de LeHami ; f(k) = somme des vitesses à k ÷ vitesse à
+  k = 1. On retient le plus grand k dont la vitesse totale dépasse d'au moins 10 % celle du k mesuré juste avant. Mémoire
+  d'un entraînement ≈ mémoire GPU maximale à k = 1. Le devis de J1 sur une carte se divise par f(k retenu).
+- **Limite connue** : 16 cœurs pour k = 6 × (1 + 3 processus de données) = 24 processus : si f plafonne, ce peut être le
+  processeur et non le GPU ; l'occupation du GPU (nvidia-smi) est rapportée pour le dire.

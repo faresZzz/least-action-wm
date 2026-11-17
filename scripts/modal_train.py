@@ -183,11 +183,11 @@ def devis_gpu():
     return json.dumps(out)
 
 
-@app.function(image=image, gpu=GPU, cpu=16.0, memory=65536, volumes={VOL: volume}, timeout=12 * 60,
+@app.function(image=image, gpu=GPU, cpu=16.0, memory=32768, volumes={VOL: volume}, timeout=10 * 60,
               single_use_containers=True)
 def bench_k_gpu(arm: str, ks: str, steps: int):
-    """Dossier « où tourner J1 » : k entraînements de `arm` côte à côte sur une carte (run/bench.py), 300 pas chacun,
-    k = 1, 2, 4, 6 ; vitesse de chacun, mémoire et occupation du GPU. 12 min au plus, pas de réessai. Seulement
+    """Dossier « où tourner J1 » : k entraînements de `arm` côte à côte sur une carte (run/bench.py), 200 pas chacun,
+    k = 1, 2, 4, 6 ; vitesse de chacun, mémoire et occupation du GPU. 10 min au plus, pas de réessai. Seulement
     avec le feu vert de Captain."""
     import json
     import shutil
@@ -255,14 +255,14 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         raise SystemExit("--evaluate is the J0 gate: both J0 arms, on the GPU (with --smoke, add --gpu)")
     if bench_k:  # e.g. --bench-k b3f:1,2,4,6
         arm, ks = bench_k.split(":")
-        print(f"bench on GPU {GPU}: {ks} trainings of {arm} side by side, 300 steps each; 12 min at most")
+        print(f"bench on GPU {GPU}: {ks} trainings of {arm} side by side, 200 steps each; 10 min at most")
         if not go:
             print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
             return
         upload(["J1"])
         out = ROOT / "runs" / "j0_devis" / f"bench_k_{GPU}_{arm}.json"
         try:
-            out.write_text(bench_k_gpu.remote(arm, ks, 300))
+            out.write_text(bench_k_gpu.remote(arm, ks, 200))
         except Exception as e:  # noqa: BLE001 - keep the values of k already measured
             print("bench_k_gpu failed:", repr(e)[:300])
             out.write_bytes(b"".join(volume.read_file("/bench_k.json")))
