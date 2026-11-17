@@ -6,7 +6,7 @@ Calculs : `scripts/j0_close.py` (Mac, processeur, ≈ 4 min) → `runs/j0_close/
 `tests/test_dynamics.py`). Points de J0 : best.ckpt de a0q (LeHami) et b0s (LeWM), graine 0. Jeu de LeHami, dessiné
 avec L_max = 1,4 m (contrôlé image par image contre le jeu).
 
-**Les deux chiffres.** 19 constats ; 2 points restent ouverts : la machine de J1 et la porte (détail à la fin).
+**Les deux chiffres.** 22 constats ; 2 points restent ouverts : la machine de J1 et la porte (détail à la fin).
 
 ## Mesure 1 : le coût voit-il bien l'état ?
 
@@ -152,6 +152,24 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
     la carte allait aussi vite qu'une L40S. Cette vitesse n'est **pas mesurée** : c'est l'hypothèse du protocole, que
     J0 a déjà montrée trop optimiste une fois (36 % d'écart sur a0q).
 
+### Plusieurs entraînements par carte (17/11, 15 h 41, règle écrite avant)
+
+| Entraînements de b3f à la fois | Vitesse totale (pas/s) | Facteur f | GPU occupé | Mémoire GPU |
+| --- | --- | --- | --- | --- |
+| 1 | 10,1 | 1,00 | 31 % | 1,7 Go |
+| 2 | 18,9 | 1,87 | 85 % | 3,5 Go |
+| **4 (retenu)** | **26,4** | **2,61** | 89 % | 7,0 Go |
+| 6 | 25,2 | 2,50 | 94 % | 10,4 Go |
+
+20. **Une L40S mène 4 entraînements à la fois, et fait 2,6 fois plus de travail par heure.** Au-delà, rien ne se gagne
+    (6 à la fois : 2,5). La mémoire n'a jamais été la limite (10 Go sur 45 à 6 à la fois).
+21. **Les entraînements de J0 manquaient de processeur.** Seul sur 16 cœurs, b3f fait 10,1 pas/s, contre environ 6 sur
+    les 4 cœurs de J0. Non compté dans le devis (la règle ne retient que f).
+22. **Devis de J1 refait (entraînements ÷ 2,61, évaluation inchangée)** : Modal 67 à 82 $ ; RunPod L40S 21 à 26 $ ;
+    RTX 4090 de RunPod 9 à 11 $ si elle va aussi vite (non mesuré). L'évaluation pèse maintenant plus que les
+    entraînements, et son rangement à plusieurs par carte n'est pas mesuré. Sur RunPod, il faut un pod d'au moins 16
+    cœurs pour retrouver ce facteur.
+
 ## La porte de J0
 
 - **Condition 1 (tables retrouvées)** : remplie le 16/11 (12 cases décisives sur 12).
@@ -179,4 +197,4 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
 (`JOURNAL.md`, 17/11). Restent ouverts : **la machine de J1** (dossier « SLD · Où faire tourner J1 », essais proposés) et
 **la porte de J0**, qui en dépend.
 
-**Les deux chiffres.** 19 constats dans ce rapport ; 2 points restent ouverts : la machine de J1 et la porte.
+**Les deux chiffres.** 22 constats dans ce rapport ; 2 points restent ouverts : la machine de J1 et la porte.

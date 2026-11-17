@@ -805,3 +805,17 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   d'un entraînement ≈ mémoire GPU maximale à k = 1. Le devis de J1 sur une carte se divise par f(k retenu).
 - **Limite connue** : 16 cœurs pour k = 6 × (1 + 3 processus de données) = 24 processus : si f plafonne, ce peut être le
   processeur et non le GPU ; l'occupation du GPU (nvidia-smi) est rapportée pour le dire.
+
+## 2026-11-17 — banc « plusieurs entraînements par carte » : résultat (L40S, 16 cœurs)
+
+- Premier lancement (15 h 27, `modal run` non détaché) : k = 1, 2, 4 mesurés et écrits sur le Volume, k = 6 coupé par le
+  redémarrage du Mac (app arrêtée à 15 h 32). Second lancement **détaché** (15 h 37, `modal run --detach`, accord de
+  Captain : « lance le mais bien en détaché ») : k = 6. Volume supprimé, aucune app. ≈ 0,44 $ pour les deux (estimation).
+- Vitesse totale (pas/s) : k = 1 : 10,1 (GPU occupé à 31 %, 1,7 Go) ; k = 2 : 18,9 (85 %, 3,5 Go) ; k = 4 : 26,4 (89 %,
+  7,0 Go) ; k = 6 : 25,2 (94 %, 10,4 Go). **Règle : k = 4 retenu** (+ 40 % sur k = 2 ; k = 6 n'ajoute rien), **f = 2,61**.
+- Constat imprévu : seul sur 16 cœurs, b3f fait 10,1 pas/s, contre ≈ 6 sur les 4 cœurs des entraînements de J0 : ceux-ci
+  manquaient de processeur. Pas utilisé dans le devis (règle : f seul).
+- Devis de J1, entraînements ÷ 2,61 (évaluation inchangée : son rangement n'est pas mesuré) : Modal (16 cœurs, 2,96 $/h)
+  67 à 82 $ ; RunPod L40S 21 à 26 $ ; RTX 4090 RunPod 9 à 11 $ si aussi rapide (non mesuré). L'évaluation pèse
+  maintenant plus que les entraînements.
+- Données : `runs/j0_devis/bench_k_all.json`.
