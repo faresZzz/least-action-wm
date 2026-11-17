@@ -170,6 +170,29 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
     entraînements, et son rangement à plusieurs par carte n'est pas mesuré. Sur RunPod, il faut un pod d'au moins 16
     cœurs pour retrouver ce facteur.
 
+### Les cartes de RunPod (17/11, soir)
+
+Même banc sur une RTX 3090 de RunPod Community (16 cœurs, 62 Go, 0,22 $/h, pilote CUDA ≥ 13), règle écrite avant
+(`JOURNAL.md`, 17/11, 19 h 29 et 20 h 08) :
+
+| Carte (prix/h) | 1 à la fois | 2 | 4 | GPU occupé à 4 | Coût par million de pas (à 4) |
+|---|---|---|---|---|---|
+| RTX 3090 RunPod (0,22 $) | 8,5 pas/s | 15,0 | **20,4** | 94 % | **3,0 $** |
+| L40S RunPod (0,79 $) | 10,1 | 18,9 | **26,4** | 89 % | 8,3 $ |
+| L40S Modal, 16 cœurs (2,96 $) | 10,1 | 18,9 | 26,4 | 89 % | 31 $ |
+
+(La L40S a été mesurée sur Modal ; sur RunPod c'est la même carte, au prix de RunPod.)
+
+23. **La 3090 est environ 25 % plus lente que la L40S, mais 3,6 fois moins chère par pas.** Elle mène aussi 4
+    entraînements à la fois (6,2 Go sur 24 ; carte saturée, 94 %).
+24. **Devis de J1 sur 3090** : entraînements ≈ 2,7 $ (12,4 h de carte, mesuré) ; évaluation 4,9 à 12,6 $ (non mesurée :
+    entre le ralentissement des entraînements et celui des puissances de calcul brutes, hypothèse ; ses lots de GD à
+    découper pour 24 Go) ; **total ≈ 8 à 16 $**.
+25. **L'installation de l'environnement prend environ 46 min dans un pod** (torch 2.15 et CUDA 13 téléchargés), à
+    payer une fois par pod ; et un hôte RunPod peut ne jamais démarrer (une 4090 bloquée 33 min, supprimée, rien
+    facturé). Il faut un pilote CUDA ≥ 13 (filtre du lanceur). 4090 et 5090 : non mesurées (aucun hôte utilisable).
+    Dépense RunPod du 17/11 : 0,16 $ (facturation).
+
 ## La porte de J0
 
 - **Condition 1 (tables retrouvées)** : remplie le 16/11 (12 cases décisives sur 12).
@@ -178,6 +201,9 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
   plafond de 20 $ de location. L'ordre de sacrifice du protocole ne suffit pas : ses premiers sacrifices portent sur
   J2 et J3, et J1 protège le jumeau, l'oracle et les 5 graines. Elle ne pourrait l'être que par un choix de Captain
   (questions ci-dessous). **La porte de J0 reste donc ouverte.**
+  **Mise à jour du 17/11 au soir (constats 23 à 25)** : sur une 3090 de RunPod, J1 coûte environ 8 à 16 $, sous le
+  plafond de 20 $ de location. **La condition 2 est remplie si l'on accepte l'estimation de l'évaluation**, qui n'est pas
+  encore mesurée sur cette carte. Fermer la porte est la décision de Captain.
 
 ## Questions à Captain, avec une recommandation pour chacune
 
@@ -197,4 +223,8 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
 (`JOURNAL.md`, 17/11). Restent ouverts : **la machine de J1** (dossier « SLD · Où faire tourner J1 », essais proposés) et
 **la porte de J0**, qui en dépend.
 
-**Les deux chiffres.** 22 constats dans ce rapport ; 2 points restent ouverts : la machine de J1 et la porte.
+**Mise à jour du 17/11 au soir.** La machine de J1 : **une RTX 3090 de RunPod Community** (16 cœurs, pilote CUDA ≥ 13),
+4 entraînements par carte (constats 23 à 25). Recommandation pour la porte : la fermer, et mesurer l'évaluation sur 3090
+au début de J1, avant de la lancer en entier.
+
+**Les deux chiffres.** 25 constats dans ce rapport ; 1 point reste ouvert : la porte de J0 (décision de Captain).

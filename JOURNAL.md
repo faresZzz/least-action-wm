@@ -819,3 +819,78 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   67 à 82 $ ; RunPod L40S 21 à 26 $ ; RTX 4090 RunPod 9 à 11 $ si aussi rapide (non mesuré). L'évaluation pèse
   maintenant plus que les entraînements.
 - Données : `runs/j0_devis/bench_k_all.json`.
+
+## 2026-11-17 — essai de vitesse RTX 4090 sur RunPod : règle écrite AVANT le lancement (Captain, 19 h 29 : « c'est toi qui va lancer le test et tu le surveille » ; seuil de coupure 20× confirmé)
+
+- **Quoi** : `scripts/runpod_run.py go --bench b3f:1,2,4:200 --hours 0.3` ; RTX 4090 Community (≥ 16 vCPU, ≥ 48 Go),
+  même banc que sur Modal (`run/bench.py` : k entraînements de b3f côte à côte, graines 100+, 200 pas chacun).
+  Plafond ≈ 0,36 $ (minuteur du pod : 0,3 h + 0,75 h). Pas de réessai sans Captain. `check` après : 0 pod.
+- **Lecture** : même règle que le banc L40S (entrée de 15 h 26) : k retenu = le plus grand k dont la vitesse totale
+  dépasse d'au moins 10 % celle du k mesuré juste avant ; f = vitesse totale à k retenu ÷ vitesse à k = 1.
+- **Devis** : temps d'entraînement de J1 sur 4090 = temps sur L40S × (vitesse totale L40S à k = 4 ÷ vitesse totale 4090
+  à k retenu), au prix lu au lancement. L'évaluation n'est pas mesurée ici : elle reste à l'estimation du dossier.
+- **Si l'essai échoue** (paquet jamais reçu, pod arrêté) : on ne relance pas ; on rapporte la cause et le coût réel.
+- **19 h 36, avenant (accord de Captain : « ok vas y »)** : aucune 4090 n'est proposée par RunPod (ni Community ni
+  Secure). Même essai, même règle de lecture, sur **RTX 3090 Community (0,22 $/h, plafond ≈ 0,25 $)**. Le devis de J1 sur
+  3090 se calcule comme écrit plus haut pour la 4090. L'attente de la 4090 est suspendue pendant l'essai.
+- **19 h 37, premier essai 3090 avorté avant toute mesure** : pod créé (w504chf3qzp2cb) mais le paquet de code ne
+  pouvait pas l'atteindre. runpodctl 3.1.1 ajoute au code choisi un numéro de relais tiré au hasard (« sld-…-7 »), et le
+  destinataire doit avoir ce code complet. Pod supprimé à la main au bout d'environ 2 min (≈ 0,01 $), `check` : 0 pod.
+  Corrigé : le lanceur passe au pod le code complet affiché par `send` ; le Mac essaie les numéros 0 à 31 pour les
+  résultats (un mauvais numéro échoue tout de suite) ; le pod installe le même runpodctl 3.1.1 (somme sha256 vérifiée).
+  Tests dans les deux sens (`test_runpod.py`) et échange vérifié de bout en bout sur le Mac. Selon la règle, pas de
+  relance sans Captain.
+- **19 h 41** : Captain : « oui relance ». Relance sur 3090, mêmes réglages.
+- **19 h 41** : plus d'hôte 3090 à 16 cœurs et 48 Go. Mémoire demandée ramenée à 32 Go (option `--ram`, le banc
+  Modal tenait k = 6 dans 32 Go) ; boucle gratuite 4090 puis 3090 (`runs/runpod/wait_gpu.sh`) : **4090 obtenue**
+  (pod qqy3grjw39hiow). C'est donc l'essai 4090 prévu à l'origine, règle inchangée.
+- **19 h 43, essai 4090 avorté avant toute mesure** (pod qqy3grjw39hiow : 28 vCPU, 100 Go, 0,34 $/h) : le Mac a reçu
+  « croc: send: cipher: message authentication failed ». Cause probable (journaux du pod illisibles : la clé n'a pas
+  ce droit) : le `runpodctl` de l'image, plus ancien, a reçu le code « phrase-6 » et le lit autrement que la 3.1.1.
+  Pod supprimé à la main après ≈ 2 min (≈ 0,01 $), `check` : 0 pod. Corrigé : le pod télécharge la 3.1.1 avec Python
+  (somme sha256 vérifiée, sinon il s'arrête) et l'appelle par son chemin exact partout (`RUNPODCTL`) ; arrêt de secours
+  par l'API avec la clé du pod. Téléchargement et vérification testés dans les deux sens sur le Mac.
+- **19 h 56** : Captain : « oui vas y relance les test correctement ». Nouvelle clé (droit de lire les journaux). Relance par `wait_gpu.sh` (4090 d'abord, 3090 sinon).
+- **20 h 01, avenant (Captain signale une 3090 Community libre : 8 vCPU, 30 Go, 0,22 $/h)** : essai sur cet hôte
+  (`--vcpu 8 --ram 30`). Lecture : k = 4 fait 16 processus pour 8 cœurs, donc le plafond mesuré sera celui du
+  processeur, pas de la carte ; on le dit tel quel. Le devis compare le coût par pas (vitesse totale ÷ prix) au k retenu
+  par la règle ; un J1 sur cette machine serait fait avec ce même k.
+- **20 h 05, trou comblé avant toute relance (question de Captain sur CUDA)** : `uv.lock` installe torch 2.15.0 pour
+  CUDA 13.2 ; le pilote de l'hôte doit accepter CUDA 13. Le lanceur demande maintenant `gpu.minCudaVersion = "13.0"`
+  (champ de l'API v2, docs.runpod.io « Create a pod » ; un runtime 13.x tourne sur tout pilote 13.0+). Test dans les deux
+  sens (`test_runpod.py`). Catalogue à 20 h 05 : 3090 dispo en 12.4 et 13.0 ; 4090 : aucune ; 5090 et L40S : 13.2.
+  L'essai 4090 de 19 h 43 a pu tomber sur un vieux pilote : on ne le saura pas.
+- **20 h 08, comparaison de cartes (Captain : « lance un essai si tu peux sur 3090 et 4090 voir même 5090 pour
+  comparer »)** : même banc (b3f, k = 1, 2, 4, 200 pas) sur 3090, puis 5090, puis 4090, un pod à la fois
+  (`runs/runpod/compare.sh`) : 16 vCPU / 32 Go si un hôte les a, sinon 8 vCPU / 30 Go ; filtre CUDA ≥ 13.0. Plafonds :
+  3090 ≈ 0,23 $, 5090 ≈ 0,72 $, 4090 ≈ 0,36 $. Si un pod est créé sans que les résultats reviennent, la suite s'arrête.
+  Lecture par carte : règle du k (+10 %) et coût par million de pas = prix horaire ÷ (vitesse totale × 3600) × 10⁶,
+  avec le nombre de cœurs de l'hôte écrit à côté (à 8 cœurs, k = 4 est limité par le processeur).
+- **20 h 44, troisième échec, cause trouvée** : pod 3090 (16 vCPU, 62 Go) créé à 20 h 43, supprimé à 20 h 44 avant
+  d'avoir démarré son conteneur (≈ 0,005 $). Même erreur, alors que le pod n'écoutait pas encore : c'était le Mac
+  lui-même. croc choisit sa « salle » de relais d'après les premiers caractères du code ; tous nos codes commençaient
+  par « sld- », et la boucle du Mac qui attend les résultats (numéros 0 à 31) entrait dans la salle du paquet en cours
+  d'envoi et le cassait. Reproduit sur le Mac (même préfixe : « message authentication failed » ; préfixes différents :
+  l'envoi survit). Explique aussi l'échec 4090 de 19 h 43. Corrigé : codes entièrement aléatoires ; le Mac n'écoute les
+  résultats qu'une fois le paquet livré, et supprime le pod si le paquet n'est pas passé. Test dans les deux sens.
+
+## 2026-11-17 — essai de vitesse RTX 3090 (RunPod Community) : résultat
+
+- Pod g6x99bh8fxlf45 : RTX 3090, **16 vCPU**, 62 Go, 0,22 $/h, pilote CUDA ≥ 13.0. Créé 20 h 49, paquet livré 20 h 50,
+  banc 21 h 36 → 21 h 38, résultats reçus 21 h 39, pod supprimé par lui-même. ≈ 50 min, ≈ 0,18 $.
+- **Installation ≈ 46 min** (entre la livraison du paquet et le premier entraînement : `uv sync` de torch 2.15 + CUDA 13
+  sur cet hôte). Imprévu ; à payer une fois par pod. Piste pour J1 : image ou volume avec l'environnement déjà installé.
+- Banc (b3f, 200 pas, bf16) : k = 1 : 8,5 pas/s (GPU 36 %, 1,5 Go) ; k = 2 : 15,0 (84 %, 3,1 Go) ; k = 4 : 20,4 (94 %,
+  6,2 Go). **Règle : k = 4 retenu** (+ 36 % sur k = 2), f = 2,40. Carte saturée à k = 4 (94 %).
+- Coût par million de pas à k = 4 : **3090 3,0 $** ; L40S RunPod (26,4 pas/s, 0,79 $/h) 8,3 $ ; L40S Modal 16 cœurs
+  (2,96 $/h) 31 $.
+- Devis des entraînements de J1 (règle de 20 h 08) : 9,6 h de L40S à k = 4 → × 26,4 / 20,4 = 12,4 h de 3090, **≈ 2,7 $**
+  (+ ≈ 0,2 $ d'installation par pod). L'évaluation n'est pas mesurée sur 3090 ; si elle ralentit comme les
+  entraînements (× 1,3) à × 2,6 (rapport des puissances de calcul brutes, hypothèse), 22 à 57 h, 4,9 à 12,6 $, et ses
+  lots de GD doivent être découpés pour 24 Go. **J1 sur 3090 ≈ 8 à 16 $** (Modal 67–82 $, RunPod L40S 21–26 $).
+- Données : `runs/runpod/20261117_204956/` (bench.json, journaux du banc).
+- **5090 / 4090** : aucune 5090 placée (21 h 40 → 22 h 25). Une 4090 (14 vCPU, 30 Go) placée à 21 h 52 est restée
+  « initializing / awaiting_container » 33 min (image jamais démarrée sur cet hôte) : supprimée à 22 h 25, boucle
+  arrêtée (soirée : rien de long sans Captain). **4090 et 5090 non mesurées.**
+- **Facturation RunPod réelle du 17/11** (`runpodctl billing pods`) : 0,163 $ (3090 mesurée 0,149 $ ; trois pods
+  avortés 0,014 $ ; la 4090 bloquée n'apparaît pas). Crédit restant ≈ 9,84 $.
