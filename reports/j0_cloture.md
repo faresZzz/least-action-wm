@@ -6,7 +6,7 @@ Calculs : `scripts/j0_close.py` (Mac, processeur, ≈ 4 min) → `runs/j0_close/
 `tests/test_dynamics.py`). Points de J0 : best.ckpt de a0q (LeHami) et b0s (LeWM), graine 0. Jeu de LeHami, dessiné
 avec L_max = 1,4 m (contrôlé image par image contre le jeu).
 
-**Les deux chiffres.** 9 constats ci-dessous ; 4 restent ouverts (constats 3, 6, 7 et 9).
+**Les deux chiffres.** 14 constats ; 6 points restent ouverts (détail à la fin).
 
 ## Mesure 1 : le coût voit-il bien l'état ?
 
@@ -88,3 +88,56 @@ optimal (H = 42). Essai de l'instrument, pas un résultat de J1.
    (constat 6). **Recommandation : ne pas allonger avant d'avoir refait la sonde de LeHami** (constat 6) et relu les
    constats 7 et 8 avec elle ; si le signal tient, l'allongement entre en J1 comme bras supplémentaire marqué
    « à évaluer », pas en remplacement des réglages du papier.
+
+## Le devis, seconde condition de la porte
+
+Règle écrite avant le chronométrage (`JOURNAL.md`, 17/11, « devis »). Deux essais sur L40S, ≈ 0,34 $ en tout
+(estimation, pas facture) : le premier (12 h 22) a chronométré une époque de b3f puis manqué de mémoire ; le second
+(12 h 41, accord de Captain) a chronométré les primitives des planificateurs des trois modèles en 83 s de calcul.
+Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (L40S + 4 cœurs + 16 Go).
+
+| J1 | heures L40S | dollars (Modal) |
+| --- | --- | --- |
+| Entraînements : 5 graines × (a0q 1,17 h + b0s 1,41 h + b3f 2,45 h) | 25,1 h | **57 $** (65 $ si b3f se comporte comme a0q) |
+| Évaluation : 480 conditions + 120 à 360 pour les niveaux de budget, marge + 50 % | 17,1 à 22,0 h | **39 à 50 $** |
+| **Total J1** | 42 à 51 h | **96 à 115 $** |
+
+10. **b3f coûte presque autant que a0q et b0s réunis.** Une époque de b3f dure 238 s chronométrées (b0s : 137 s) : son
+    encodeur lit 3 images. Il fait 49 % du temps d'entraînement de J1.
+11. **Le CEM de référence de LeHami fait les deux tiers de l'évaluation** (67 %) : 300 candidats × 30 itérations à
+    chaque décision, quand nos trois planificateurs gelés en ont 10 fois moins. Sans lui, l'évaluation tomberait à
+    environ 6,7 h.
+12. **L'évaluation de J1 devra découper ses lots.** Un déroulé de 800 lignes sur 81 images avec rétropropagation (le GD
+    au budget 4) ne tient pas dans les 44 Go de la carte pour LeWM (b0s et b3f) ; le temps, lui, ne change presque pas.
+13. **J2, estimation** : 62 entraînements au prix de b0s, 87 h, et une évaluation de 13,5 h, soit environ **229 $** sur
+    Modal (optimiste : les tailles × 2 et × 4 comptées au prix de la taille × 1 ; lecture la plus large du protocole
+    pour l'évaluation).
+14. **Sur une RTX 4090 de RunPod** (0,34 $/h, prévue au protocole pour la masse), J1 coûterait environ **14 à 17 $** si
+    la carte allait aussi vite qu'une L40S. Cette vitesse n'est **pas mesurée** : c'est l'hypothèse du protocole, que
+    J0 a déjà montrée trop optimiste une fois (36 % d'écart sur a0q).
+
+## La porte de J0
+
+- **Condition 1 (tables retrouvées)** : remplie le 16/11 (12 cases décisives sur 12).
+- **Condition 2 (devis sous le plafond)** : **pas remplie telle que le protocole l'a chiffrée.** Sur Modal, J1 coûte 96
+  à 115 $, pour environ 18,8 $ de crédits restants ce mois (30 $, dont environ 11,2 $ dépensés, estimation) et un
+  plafond de 20 $ de location. L'ordre de sacrifice du protocole ne suffit pas : ses premiers sacrifices portent sur
+  J2 et J3, et J1 protège le jumeau, l'oracle et les 5 graines. Elle ne pourrait l'être que par un choix de Captain
+  (questions ci-dessous). **La porte de J0 reste donc ouverte.**
+
+## Questions à Captain, avec une recommandation pour chacune
+
+1. **Où faire tourner J1 ?** (a) Sur une RTX 4090 de RunPod, après un court chronométrage (une époque de b0s et les
+   primitives, < 0,5 $ ; il faut un compte RunPod à ton nom) ; (b) sur Modal, étalé sur plusieurs mois de crédits ;
+   (c) sur Modal en réduisant J1 : le CEM de référence de LeHami en moins (≈ −24 $), b3f à 3 graines au lieu de 5
+   (≈ −11 $ d'entraînement) ; il resterait environ 61 à 77 $, encore au-dessus du plafond. **Recommandation : (a)**, parce que c'est la seule qui garde
+   J1 entier sous le plafond, à condition que le chronométrage le confirme ; (c) en repli.
+2. **La sonde de LeHami** (constat 6) : à refaire avant J1 (plus d'instants, entraînement plus long), règle écrite
+   avant. **Recommandation : oui**, c'est une correction technique de l'instrument, sur le Mac.
+3. **Le seuil de vitesse au pixel près** (constat 3) : mesurer sur le jeu de J1 si une vitesse de 0,5 rad/s se voit
+   dans les images, avant l'évaluation, sans changer le seuil. **Recommandation : oui**, sur le Mac.
+4. **Allonger le déroulé supervisé** (constat 9) : **recommandation : non pour l'instant**, à revoir avec la sonde
+   refaite.
+
+**Les deux chiffres.** 14 constats dans ce rapport ; 6 points restent ouverts : les constats 3, 6, 7 et 9, la porte, et
+le choix de la machine pour J1.

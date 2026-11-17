@@ -130,14 +130,23 @@ def time_model(m, reps=3):
     goal = m.features(m.context([math.pi] * m.n_frames))
     m.sigma = torch.ones(goal.shape[-1], device=m.device)  # timing only: the cost's values do not change its time
     m.sigma_min = 0.1
-    t = {"grad": {}, "nograd": {}, "block": {}}
+    t = {"grad": {}, "nograd": {}, "block": {}, "oom": []}
+
+    def safe(key, where, fn):
+        """A cell that does not fit in memory is recorded as such, and the grid goes on (17/11: one did not)."""
+        try:
+            where[key] = fn()
+        except torch.OutOfMemoryError:
+            t["oom"].append(str(key))
+            if str(m.device).startswith("cuda"):
+                torch.cuda.empty_cache()
     for h in HS:
         for r in GRAD_ROWS:
-            t["grad"][(r, h)] = time_roll(m, ctx, goal, r, h, True, reps)
+            safe((r, h), t["grad"], lambda: time_roll(m, ctx, goal, r, h, True, reps))
         for r in NOGRAD_ROWS:
-            t["nograd"][(r, h)] = time_roll(m, ctx, goal, r, h, False, reps)
+            safe((r, h), t["nograd"], lambda: time_roll(m, ctx, goal, r, h, False, reps))
     for r in BLOCK_ROWS:
-        t["block"][r] = time_block(m, ctx, r, reps)
+        safe(r, t["block"], lambda: time_block(m, ctx, r, reps))
     return t
 
 

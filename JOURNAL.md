@@ -708,3 +708,29 @@ dessine comme ce jeu, contrôlé image par image), découpage du papier (`split_
   J1 passe sous le plafond ; c'est Captain qui la déclare.
 - **Essai GPU** : un seul lancement, 10 min au plus (≈ 0,38 $), sans réessai ; Modal vidé ensuite (Volume supprimé,
   aucune app).
+
+## 2026-11-17 — devis : premier essai L40S (12 h 22), mémoire GPU dépassée
+
+- Lancé à 12 h 22 (nohup + caffeinate), arrêté vers 12 h 29, ≈ 0,23 $. L'époque complète de b3f sur le jeu de J1 a
+  tourné : **238,3 s** (b0s : 137 s chronométrées en J0). Puis le chronométrage des primitives a manqué de mémoire chez
+  b0s (44 Go pleins, dans `predict` de LeWM) : un déroulé de 800 lignes sur 81 images avec rétropropagation ne tient
+  pas sur la carte. La fonction n'a rien renvoyé ; le journal de b3f et son point ont été rapatriés du Volume
+  (`runs/j0_devis/`), puis le Volume supprimé, aucune app de SLD en marche.
+- **Constat pour J1** : le GD au budget 4 (40 départs × 20 épisodes = 800 lignes) à H = 81 ne tient pas en un lot pour
+  LeWM ; l'évaluation de J1 devra découper ses lots (par épisodes). Le temps ne change presque pas (débit déjà saturé).
+- Corrigé (tests dans les deux sens) : une case qui dépasse la mémoire est notée et la grille continue ; les temps de
+  chaque modèle sont écrits sur le Volume au fur et à mesure et relus si la fonction échoue ; le second lancement ne
+  refait pas l'époque (point de b3f renvoyé). **La règle disait « un seul lancement, sans réessai »** : un second
+  lancement (5 min au plus, ≈ 0,19 $, total < 0,5 $) attend l'accord de Captain.
+
+## 2026-11-17 — devis : second essai L40S (12 h 41, accord de Captain : « oui vas y relance »)
+
+- Chronométrage seul, 83 s de calcul, ≈ 0,11 $ (deux essais : ≈ 0,34 $, estimation). Une case dépassée en mémoire,
+  notée et sautée comme prévu : (800 lignes, 81 images, rétropropagation) pour b0s et b3f. Volume supprimé, aucune app.
+- Résultats (`reports/j0_cloture.md`, constats 10 à 14) : J1 sur Modal L40S, entraînements 57 $ (65 $ pessimiste),
+  évaluation 39 à 50 $ (marge + 50 % comprise), total **96 à 115 $** ; J2 environ 229 $. Le CEM de référence de LeHami
+  fait 67 % de l'évaluation ; b3f 49 % des entraînements. Sur RTX 4090 RunPod, 14 à 17 $ si elle va aussi vite qu'une
+  L40S (non mesuré).
+- **Lecture de la règle** : le devis de J1 dépasse les crédits restants (≈ 18,8 $) et le plafond (20 $) ; l'ordre de
+  sacrifice ne suffit pas (il protège J1). La seconde condition de la porte de J0 n'est pas remplie ; la porte reste
+  ouverte, la décision (machine de J1, réductions) est à Captain.

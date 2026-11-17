@@ -152,31 +152,38 @@ def rollout_gpu():
     return out
 
 
-@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=10 * 60,
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=5 * 60,
               single_use_containers=True)
 def devis_gpu():
-    """17/11, accord de Captain (essai L40S < 0,5 $) : une époque complète de b3f sur le jeu de J1, puis les temps des
-    primitives des planificateurs (run/devis.py) pour a0q, b0s (points de J0) et b3f (point de cette époque).
-    10 min au plus (≈ 0,38 $), pas de réessai. Règle : JOURNAL.md, 17/11, « devis »."""
+    """17/11, accord de Captain (essai L40S < 0,5 $ en tout) : temps des primitives des planificateurs
+    (run/devis.py) pour a0q, b0s (points de J0) et b3f (point de son époque chronométrée à 12 h 22, rapatrié).
+    Second lancement : le premier (époque de b3f, 238 s) a manqué de mémoire pendant le chronométrage ; celui-ci
+    renvoie ce qui est fait même si un modèle échoue. 5 min au plus (≈ 0,19 $), pas de réessai."""
     import json
     import time
+    import traceback
 
     from least_action_wm.models.dynamics import LatentModel
     from least_action_wm.run import devis
-    from least_action_wm.run.train import RUNS, Run
+    from least_action_wm.run.train import RUNS
 
-    t0, b3f, sub = time.time(), Run("J1", "b3f", 0), f"bench_{GPU}"
-    _train("J1", "b3f", 0, "gpu", BENCH, sub=sub)
-    log = (Path(VOL) / sub / "logs" / f"{b3f.key}.log").read_text()
-    out = {"epoch_log": [line for line in log.splitlines() if "done in" in line],
-           "train_seconds": round(time.time() - t0, 1), "times": {}}
+    t0, out = time.time(), {"times": {}, "errors": {}}
     ckpts = {r.arm: Path(VOL) / "rollout" / "checkpoints" / r.ckpt_dir_name / "best.ckpt" for r in RUNS["J0"]}
-    ckpts["b3f"] = Path(VOL) / sub / "checkpoints" / b3f.ckpt_dir_name / "best.ckpt"
+    ckpts["b3f"] = Path(VOL) / "rollout" / "checkpoints" / B3F_DIR / "best.ckpt"
     for arm, path in ckpts.items():
-        t = devis.time_model(LatentModel.from_checkpoint(path, "cuda"))
-        out["times"][arm] = {k: {str(kk): v for kk, v in d.items()} for k, d in t.items()}
-    out["seconds"] = round(time.time() - t0, 1)
+        try:
+            t = devis.time_model(LatentModel.from_checkpoint(path, "cuda"), reps=2)
+            out["times"][arm] = {k: ({str(kk): v for kk, v in d.items()} if isinstance(d, dict) else d)
+                                 for k, d in t.items()}
+        except Exception:  # noqa: BLE001 - keep the other models' timings
+            out["errors"][arm] = traceback.format_exc()[-2000:]
+        out["seconds"] = round(time.time() - t0, 1)
+        (Path(VOL) / "devis_gpu.json").write_text(json.dumps(out))  # survives a timeout: read back by the entrypoint
+        volume.commit()
     return json.dumps(out)
+
+
+B3F_DIR = "lewm_ms_conv_weak_pendulum_J1_b3f_s0"  # its one-epoch point, brought back to runs/j0_devis/checkpoints
 
 
 def upload_checkpoints():
@@ -226,15 +233,20 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
     if devis:
         if smoke or evaluate or bench or rollout or stage != "J0" or arms or seeds:
             raise SystemExit("--devis times b3f's epoch and the planners' primitives on SLD_GPU, alone")
-        print(f"J0 quote on GPU {GPU}: one b3f epoch on J1's set, then planner primitives of a0q, b0s, b3f; 10 min at most")
+        print(f"J0 quote on GPU {GPU}: planner primitives of a0q, b0s, b3f (its timed epoch's point); 5 min at most")
         if not go:
             print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
             return
-        upload(["J1"])
         upload_checkpoints()
         out = ROOT / "runs" / "j0_devis"
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "devis_gpu.json").write_text(devis_gpu.remote())
+        with volume.batch_upload(force=True) as batch:
+            for f in ("best.ckpt", "config.yaml"):
+                batch.put_file(str(out / "checkpoints" / B3F_DIR / f), f"/rollout/checkpoints/{B3F_DIR}/{f}")
+        try:
+            (out / "devis_gpu.json").write_text(devis_gpu.remote())
+        except Exception as e:  # noqa: BLE001 - a timeout still leaves the models already timed on the Volume
+            print("devis_gpu failed:", repr(e)[:300])
+            (out / "devis_gpu.json").write_bytes(b"".join(volume.read_file("/devis_gpu.json")))
         print("written", out / "devis_gpu.json", "- now delete the Volume: .venv/bin/modal volume delete sld-train")
         return
     if rollout:

@@ -59,3 +59,40 @@ def test_interp_is_log_log_in_rows():
     with pytest.raises(AssertionError):
         assert broken(500, 30) == pytest.approx(1e-4 * 30 * 500 ** 0.6, rel=0.01)
     assert math.isfinite(f(20000, 81))
+
+
+# ---- a cell that does not fit in GPU memory must not lose the rest of the grid (17/11) ----
+class FakeModel:
+    device, n_frames = "cpu", 1
+
+    def context(self, thetas):
+        return None
+
+    def features(self, ctx):
+        import torch
+        return torch.zeros(1, 4)
+
+
+def oom_grid(monkeypatch, guard=True):
+    import torch
+
+    from least_action_wm.run import devis
+
+    def roll(m, ctx, goal, rows, h, grad, reps):
+        if (rows, h, grad) == (800, 81, True):
+            raise torch.OutOfMemoryError("CUDA out of memory")
+        return 1.0
+    monkeypatch.setattr(devis, "time_roll", roll)
+    monkeypatch.setattr(devis, "time_block", lambda m, ctx, rows, reps: 1.0)
+    if not guard:  # broken: the first version, without the guard
+        monkeypatch.setattr(devis, "time_model", lambda m, reps=3: {h: roll(m, None, None, 800, h, True, reps)
+                                                                  for h in (6, 81)})
+    return devis.time_model(FakeModel())
+
+
+def test_time_model_survives_an_out_of_memory_cell(monkeypatch):
+    t = oom_grid(monkeypatch)
+    assert t["oom"] == ["(800, 81)"] and (800, 42) in t["grad"] and (9600, 81) in t["nograd"] and t["block"]
+    import torch
+    with pytest.raises(torch.OutOfMemoryError):
+        oom_grid(monkeypatch, guard=False)

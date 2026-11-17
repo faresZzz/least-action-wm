@@ -152,4 +152,32 @@
       b.svg.append('path').attr('class', 'j0-line').attr('stroke', mm[2]).attr('d', ln(d.theta));
     });
   };
+
+  /* Clôture de J0 (17/11) : erreur à un pas, relative à la tranche la plus calme de chaque modèle (window.SLDJ0C). */
+  window.figSLDJ0Geometrie = function (el) {
+    if (!window.d3 || !window.SLDJ0C) { el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return; }
+    injecte();
+    var D = window.SLDJ0C, M = [['a0q', 'LeHami', 'var(--c-x)'], ['b0s', 'LeWM', 'var(--c-grid)']];
+    el.innerHTML = '<div class="j0-root"><div class="j0-grp">Selon la vitesse |ω| (rad/s) : erreur ÷ celle des instants les plus lents</div><div class="j0-plot" data-p="v"></div>' +
+      '<div class="j0-grp">Selon l’angle (degrés, 0 = en bas, ±180 = en haut) : erreur ÷ celle du bas</div><div class="j0-plot" data-p="a"></div>' +
+      '<div class="j0-leg">' + M.map(function (m) { return '<span><i style="width:18px;height:3px;background:' + m[2] + '"></i>' + m[1] + '</span>'; }).join('') + '</div></div>';
+    var W = 600, H = 210, m = { l: 46, r: 12, t: 12, b: 28 }, Y0 = 0.8, Y1 = 12;
+    function plot(sel, xs, labels, key) {
+      var svg = d3.select(el.querySelector(sel)).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('preserveAspectRatio', 'none');
+      var X = d3.scalePoint().domain(d3.range(xs.length)).range([m.l + 10, W - m.r - 10]), Y = d3.scaleLog().domain([Y0, Y1]).range([H - m.b, m.t]).clamp(true);
+      labels.forEach(function (t, i) { svg.append('text').attr('class', 'j0-tick').attr('x', X(i)).attr('y', H - 9).attr('text-anchor', 'middle').text(t); });
+      [1, 2, 5, 10].forEach(function (t) {
+        svg.append('line').attr('class', 'j0-ax').attr('x1', m.l).attr('x2', W - m.r).attr('y1', Y(t)).attr('y2', Y(t));
+        svg.append('text').attr('class', 'j0-tick').attr('x', m.l - 6).attr('y', Y(t) + 4).attr('text-anchor', 'end').text('× ' + t);
+      });
+      M.forEach(function (mm) {
+        var v = D[mm[0]][key];
+        svg.append('path').attr('class', 'j0-line').attr('stroke', mm[2]).attr('d', d3.line().x(function (d, i) { return X(i); }).y(function (d) { return Y(d); })(v));
+        v.forEach(function (d, i) { svg.append('circle').attr('cx', X(i)).attr('cy', Y(d)).attr('r', 3.5).attr('fill', mm[2]).append('title').text(mm[1] + ' : × ' + d.toFixed(2)); });
+      });
+    }
+    plot('[data-p="v"]', D.vitesse, D.vitesse, 'vitesse');
+    plot('[data-p="a"]', D.angle, D.angle, 'angle');
+  };
+  window.figSLDJ0Geometrie.verifier = function () { return window.SLDJ0C ? [window.SLDJ0C.a0q.vitesse[4], window.SLDJ0C.b0s.vitesse[4]] : null; };
 })();
