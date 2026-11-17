@@ -46,9 +46,10 @@ def render(thetas, L=1.0, m=1.0, L_max=1.0):
 class LatentModel:
     """A trained (or smoke) LeHami / LeWM checkpoint behind the protocol's interface."""
 
-    def __init__(self, model, cfg, device="cpu"):
+    def __init__(self, model, cfg, device="cpu", L_max=1.0):
         P = lehami()
         self.model, self.cfg, self.device = model, cfg, device
+        self.L_max = L_max  # rod scale of the dataset the encoder saw: 1 m (weak pendulum), 1.4 m (LeHami's set, J0)
         self.kind = "lewm" if P._mom_type(cfg.model.name) == "lewm" else "lehami"
         self.d = int(P._latent_dim(cfg))
         if self.kind == "lehami":
@@ -64,16 +65,16 @@ class LatentModel:
         self.sigma = self.sigma_min = None
 
     @classmethod
-    def from_checkpoint(cls, path, device="cpu"):
+    def from_checkpoint(cls, path, device="cpu", L_max=1.0):
         model, cfg = lehami().load_model(Path(path), device)
-        return cls(model, cfg, device)
+        return cls(model, cfg, device, L_max)
 
     # ---- encoding ----
     @torch.no_grad()
     def encode(self, thetas, L=1.0, m=1.0):
         """Per-instant latents of one frame sequence (T,) -> (T - window + 1, d); latent j is instant j + window - 1 - lag."""
         P = lehami()
-        x = P._preprocess_batch(render(thetas, L, m), int(self.cfg.img_size), self.device)
+        x = P._preprocess_batch(render(thetas, L, m, self.L_max), int(self.cfg.img_size), self.device)
         return P._encode_z_lewm(self.model, x) if self.kind == "lewm" else P._encode_episode(self.model, x)[1]
 
     def states_at(self, lat, idx):
@@ -128,6 +129,18 @@ class LatentModel:
             return torch.cat([q, p], -1)
         seq = x if traj is None else torch.cat([self.expand(x, len(traj[-1])), torch.stack(traj, 1)], 1)
         return torch.cat([seq[:, -1], seq[:, -1] - seq[:, -2]], -1)
+
+    def one_step(self, state, u_slots):
+        """One frame of the predictor from full states, one torque sequence per row (closing J0, one-step error).
+
+        LeHami: state (q, p), u_slots (B, 1) -> (q', p') flat (B, 2d). LeWM: state (B, h, d), u_slots (B, h) the
+        torques paired with the context slots, the last one driving the step (as `rollout`) -> z_next (B, d).
+        """
+        u = torch.as_tensor(u_slots, dtype=torch.float32)
+        if self.kind == "lehami":
+            emb = self.model.action_encoder(u[:, -1].reshape(-1, 1, 1))
+            return self.model.predictor(torch.cat(state, -1).unsqueeze(1), emb, None).squeeze(1)
+        return self.model.predict(state, self.model.action_encoder(u.unsqueeze(-1)))[:, -1]
 
     # ---- GRASP: flat states and one block of the model ----
     def flat(self, ctx):

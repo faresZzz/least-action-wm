@@ -8,6 +8,7 @@
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go   # whole gate, tiny (cents)
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --bench --go   # one full J0 epoch per arm on this card
     nohup caffeinate -i .venv/bin/modal run scripts/modal_train.py --rollout --go &   # run_eval.py alone on J0 (17/11)
+    nohup caffeinate -i .venv/bin/modal run scripts/modal_train.py --devis --go &     # the quote's GPU timings (17/11)
 
 Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
 the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
@@ -151,6 +152,33 @@ def rollout_gpu():
     return out
 
 
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=10 * 60,
+              single_use_containers=True)
+def devis_gpu():
+    """17/11, accord de Captain (essai L40S < 0,5 $) : une époque complète de b3f sur le jeu de J1, puis les temps des
+    primitives des planificateurs (run/devis.py) pour a0q, b0s (points de J0) et b3f (point de cette époque).
+    10 min au plus (≈ 0,38 $), pas de réessai. Règle : JOURNAL.md, 17/11, « devis »."""
+    import json
+    import time
+
+    from least_action_wm.models.dynamics import LatentModel
+    from least_action_wm.run import devis
+    from least_action_wm.run.train import RUNS, Run
+
+    t0, b3f, sub = time.time(), Run("J1", "b3f", 0), f"bench_{GPU}"
+    _train("J1", "b3f", 0, "gpu", BENCH, sub=sub)
+    log = (Path(VOL) / sub / "logs" / f"{b3f.key}.log").read_text()
+    out = {"epoch_log": [line for line in log.splitlines() if "done in" in line],
+           "train_seconds": round(time.time() - t0, 1), "times": {}}
+    ckpts = {r.arm: Path(VOL) / "rollout" / "checkpoints" / r.ckpt_dir_name / "best.ckpt" for r in RUNS["J0"]}
+    ckpts["b3f"] = Path(VOL) / sub / "checkpoints" / b3f.ckpt_dir_name / "best.ckpt"
+    for arm, path in ckpts.items():
+        t = devis.time_model(LatentModel.from_checkpoint(path, "cuda"))
+        out["times"][arm] = {k: {str(kk): v for kk, v in d.items()} for k, d in t.items()}
+    out["seconds"] = round(time.time() - t0, 1)
+    return json.dumps(out)
+
+
 def upload_checkpoints():
     """Les best.ckpt de J0 (et leur config.yaml, que run_eval.py relit) depuis runs/modal/checkpoints, sous rollout/."""
     from least_action_wm.run.train import RUNS
@@ -188,13 +216,27 @@ def _exists(path):
 
 @app.local_entrypoint()
 def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False,
-         gpu: bool = False, evaluate: bool = False, bench: bool = False, rollout: bool = False):
+         gpu: bool = False, evaluate: bool = False, bench: bool = False, rollout: bool = False, devis: bool = False):
     from least_action_wm.run.train import RUNS, epochs_of_last_launch
 
     runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
             and (not seeds or str(r.seed) in seeds.split(","))]
     if evaluate and (stage != "J0" or arms or seeds or (smoke and not gpu)):
         raise SystemExit("--evaluate is the J0 gate: both J0 arms, on the GPU (with --smoke, add --gpu)")
+    if devis:
+        if smoke or evaluate or bench or rollout or stage != "J0" or arms or seeds:
+            raise SystemExit("--devis times b3f's epoch and the planners' primitives on SLD_GPU, alone")
+        print(f"J0 quote on GPU {GPU}: one b3f epoch on J1's set, then planner primitives of a0q, b0s, b3f; 10 min at most")
+        if not go:
+            print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
+            return
+        upload(["J1"])
+        upload_checkpoints()
+        out = ROOT / "runs" / "j0_devis"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "devis_gpu.json").write_text(devis_gpu.remote())
+        print("written", out / "devis_gpu.json", "- now delete the Volume: .venv/bin/modal volume delete sld-train")
+        return
     if rollout:
         if smoke or evaluate or bench or stage != "J0" or arms or seeds:
             raise SystemExit("--rollout reruns run_eval.py alone on both J0 checkpoints, on SLD_GPU")

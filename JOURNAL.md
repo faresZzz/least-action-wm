@@ -683,3 +683,28 @@ dessine comme ce jeu, contrôlé image par image), découpage du papier (`split_
 - **Tests dans les deux sens** pour chaque calcul nouveau (vraie version qui passe, version fausse exprès qui échoue,
   gardée dans la suite). Question ouverte, à Captain après les mesures 2 et 3 : allonger le déroulé supervisé (8 → 16 ou
   32 pas), « à évaluer », pas adopté.
+
+## 2026-11-17 — fermer J0 : règle du devis, écrite AVANT tout chronométrage (essai L40S < 0,5 $, accord de Captain, 10 h 55)
+
+- **Entraînements.** a0q et b0s : durées réelles de J0 sur L40S (120 s et 145 s par époque, 35 époques). b3f : une
+  époque complète chronométrée sur L40S sur le jeu de J1 (`--bench`), × 35 époques, corrigée par le rapport réel /
+  chronométré de b0s en J0 (145 / 137, même famille) ; le rapport de a0q (120 / 88) donne la borne pessimiste. Prix :
+  2,27 $/h (L40S + 4 cœurs + 16 Go, tableau du 16/11), estimation et non facture.
+- **Évaluation.** `run/devis.py` : une décision d'un planificateur = un nombre fixe de déroulés du modèle (réglages gelés
+  de `planning/frozen.py`), 20 épisodes planifiés ensemble, 25 décisions par épisode à horizon qui raccourcit (forme
+  « échéance »). Temps des primitives (déroulé avec et sans rétropropagation, pas de bloc de GRASP) chronométrés sur
+  L40S pour a0q et b0s (points de J0) et b3f (point de l'époque chronométrée : même architecture), sur une grille de
+  lignes et d'horizons, interpolés (linéaire en h, log-log en lignes). Le code de l'évaluation de J1 n'existe pas
+  encore : ce temps ne compte pas son surcoût (simulateur, encodage, Python), d'où une marge de **+ 50 %** sur le total.
+- **Conditions de J1** (protocole) : 15 modèles × 4 planificateurs (GD, CEM, GRASP au budget 1, CEM de LeHami) × 4
+  horizons × 2 poids d'effort = 480 ; niveaux de budget ¼ et 4 : « au moins 120 » au protocole (trou : quels
+  planificateurs et quels λ) ; on chiffre la fourchette 120 (GD seul, λ = 0,1) à 360 (GD, CEM, GRASP, λ = 0,1). Une
+  graine de planificateur. **J2** (estimation seulement) : 62 entraînements au prix de b0s (les tailles × 2 et × 4 au
+  prix × 1 : optimiste, noté) ; évaluation GD et CEM au budget 1, λ = 0,1, 4 forces × 4 horizons par modèle (lecture la
+  plus large du protocole, notée).
+- **Lecture.** Devis de J1 (entraînements + évaluation, marge comprise) comparé aux crédits Modal qui restent ce mois et
+  au plafond de Captain (20 $ de location en plus des crédits, 50 $ si prometteur). Au-dessus : l'ordre de sacrifice du
+  protocole s'applique, et la décision est à Captain. La seconde condition de la porte de J0 est remplie si le devis de
+  J1 passe sous le plafond ; c'est Captain qui la déclare.
+- **Essai GPU** : un seul lancement, 10 min au plus (≈ 0,38 $), sans réessai ; Modal vidé ensuite (Volume supprimé,
+  aucune app).

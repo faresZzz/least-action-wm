@@ -189,3 +189,35 @@ def test_grasp_plans_on_a_model(models, arm):
     assert u.abs().max() <= 4.0 and c < 0.9 * zero
     _, c_still = plan(lr_a=0.0, sync_lr=0.0)  # broken on purpose: actions never move
     assert not c_still < 0.9 * zero
+
+
+# ---------- closing J0: LeHami's set is drawn with L_max = 1.4 m; one predictor step per row ----------
+J0_SET = ROOT / "data" / "pendulum_swingup.h5"
+
+
+@pytest.mark.skipif(not J0_SET.exists(), reason="LeHami's set is regenerated locally, not in git")
+def test_render_matches_lehami_set_with_its_rod_scale():
+    import h5py
+    with h5py.File(J0_SET) as f:
+        e = int(np.flatnonzero(f["length"][:] == 1.0)[0])  # a 1 m rod: L_max = 1 would draw it 1.4x too long
+        o = int(f["ep_offset"][e])
+        th, px, L, mass = f["state"][o:o + 80, 0], f["pixels"][o:o + 80], float(f["length"][e]), float(f["mass"][e])
+    assert np.array_equal(render(th, L, mass, L_max=1.4), px)
+    assert not np.array_equal(render(th, L, mass, L_max=1.0), px)  # broken: our weak set's scale
+
+
+def one_step_vs_rollout(m, shift=0):
+    """The batched one-step must equal the first step of LeHami's rollout; `shift` slides the torques (broken)."""
+    ctx = m.context(np.linspace(0.0, 0.3, m.n_frames))
+    full = [0.7, -1.2, 2.5, 0.4]  # torques at instants t-3 .. t, the last one driving the step
+    with torch.no_grad():
+        ref = m.rollout(ctx, torch.tensor([[full[-1], 0.0]]), past=full[-m.h:-1] or None)[0]
+        ref = torch.cat(ref, -1) if m.kind == "lehami" else ref
+        slots = torch.tensor([full[len(full) - m.h - shift:len(full) - shift]])  # shift = 1: off by one instant
+        return torch.allclose(m.one_step(ctx, slots), ref, atol=1e-5)
+
+
+@pytest.mark.parametrize("arm", ["a0q", "b0s"])
+def test_one_step_matches_the_rollout(models, arm):
+    assert one_step_vs_rollout(models[arm])
+    assert not one_step_vs_rollout(models[arm], shift=1)  # broken: the wrong torques at the slots
