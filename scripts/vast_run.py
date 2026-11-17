@@ -1,0 +1,285 @@
+"""Mac launcher: public offers/plan; explicit `go` rents a GPU. No API call on import.
+
+    .venv/bin/python scripts/vast_run.py offers --hours 12
+    .venv/bin/python scripts/vast_run.py plan --bench b3f:1,2,4:200 --hours .3
+    .venv/bin/python scripts/vast_run.py go --bench b3f:1,2,4:200 --hours .3 --max-cost .5
+
+The cost ceiling is conditional on 15 GB total traffic and prompt cleanup. Stopped
+instances retain disks and continue storage billing until explicitly destroyed.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import gzip
+import importlib.util
+import json
+import math
+import subprocess
+import time
+from pathlib import Path
+
+from least_action_wm.run import vast as v
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "runs/vast"
+GB_MOVED = 15
+# Only whitelisted metadata enters snapshots: never env, onstart, tokens or raw API responses.
+SNAP_FIELDS = ("id", "label", "actual_status", "intended_status", "public_ipaddr", "ports", "ssh_host",
+               "ssh_port", "gpu_name", "cuda_max_good", "dph_total", "start_date")
+
+
+def make_bundle(dest):
+    # Reuse the existing packer without changing its file or requiring scripts to be installed.
+    spec = importlib.util.spec_from_file_location("sld_runpod_bundle", ROOT / "scripts/runpod_run.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.make_bundle(dest)
+
+
+def create_body(job, disk, label, hard):
+    # PUT /asks/{id}/, env dict and SSH runtype verified in create__instance/get_runtype:
+    # https://github.com/vast-ai/vast-python/blob/master/vast.py
+    # gzip + base64: the API page caps onstart at 4048 characters, plain base64 was 4862.
+    # https://docs.vast.ai/api-reference/serverless/start-deployment.md
+    script = base64.b64encode(gzip.compress(v.BOOT.read_bytes(), mtime=0)).decode()
+    # Background boot: onstart must return so Vast can finish SSH setup.
+    onstart = (f"echo '{script}' | base64 -d | gunzip > /tmp/sld_vast_boot.sh\n"
+               "nohup bash /tmp/sld_vast_boot.sh >/tmp/sld_vast_onstart.log 2>&1 </dev/null &\n")
+    return {"client_id": "me", "image": v.IMAGE, "disk": disk, "label": label, "onstart": onstart,
+            "runtype": "ssh_direc ssh_proxy", "cancel_unavail": True,
+            "env": {"SLD_JOB": json.dumps(job), "SLD_HARD_S": str(hard), "SLD_FETCH_WAIT_MIN": "30"}}
+
+
+def check(key):
+    left = v.instances_left(v.list_instances(key))
+    print("Instances restantes :", [(r.get("id"), r.get("actual_status")) for r in left], flush=True)
+    return 1 if left else 0
+
+
+def launch(a, offers, job):
+    key = v.read_key()
+    if check(key):
+        raise RuntimeError("Une instance existe déjà : la traiter avant go")
+    ssh_key = Path(a.ssh_key).expanduser()
+    public_key = Path(str(ssh_key) + ".pub")
+    if not ssh_key.is_file() or not public_key.is_file():
+        raise RuntimeError("La clé SSH et son fichier .pub doivent exister avant go")
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    label = f"sld-{stamp}-{time.time_ns()}"
+    out = OUT / stamp
+    out.mkdir(parents=True, exist_ok=False)
+
+    def log(message):
+        line = f"{time.strftime('%Y-%m-%d %H:%M:%S %z')} {message}"
+        print(line, flush=True)
+        with (out / "launcher.log").open("a") as stream:
+            stream.write(line + "\n")
+
+    bundle = make_bundle(out / "sld_bundle.tar.gz")
+    # One hour total margin: up to 20min startup/SSH, 30min FETCHED, 10min delivery.
+    hard = int((a.hours + 1) * 3600)
+    body = create_body(job, a.disk, label, hard)
+    instance_id, fetched, delivered, started = None, False, False, time.monotonic()
+
+    def listing(tag):
+        rows = v.instances_left(v.list_instances(key))
+        mine = next((r for r in rows if r["id"] == instance_id), None)
+        safe = {k: mine[k] for k in SNAP_FIELDS if mine and k in mine}
+        safe.update(_at=time.strftime("%Y-%m-%d %H:%M:%S %z"), _tag=tag, _exists=mine is not None)
+        with (out / "instance_snapshots.jsonl").open("a") as stream:
+            stream.write(json.dumps(safe) + "\n")
+        return mine
+
+    def destroy():
+        # https://docs.vast.ai/api-reference/instances/destroy-instance
+        if listing("before_destroy"):
+            v.api("DELETE", f"/instances/{instance_id}/", key)
+        for _ in range(12):
+            if listing("destroy_check") is None:
+                return
+            time.sleep(5)
+        raise RuntimeError("Destruction non confirmée : exécuter check")
+
+    try:
+        for offer in offers[:3]:
+            ceiling = v.worst_cost(offer, a.hours, a.disk, GB_MOVED)
+            if ceiling > a.max_cost:
+                raise RuntimeError("Plafond de l'offre suivante au-delà de --max-cost")
+            log(f"Offre {offer['id']}, plafond estimé {ceiling:.4f} $ (15 Go)")
+            try:
+                response = v.api("PUT", f"/asks/{offer['id']}/", key, body)
+                instance_id = int(response["new_contract"])
+                break
+            except (RuntimeError, KeyError, ValueError, TypeError) as creation_error:
+                # A failed HTTP request can have created an instance: reconcile before any retry.
+                rows = v.instances_left(v.list_instances(key))
+                mine = [r for r in rows if r.get("label") == label]
+                if len(mine) == 1:
+                    instance_id = mine[0]["id"]
+                    break
+                if rows:
+                    raise RuntimeError("Création ambiguë, instances présentes : aucun nouvel essai") from None
+                log(f"Refus de Vast : {creation_error}")
+                if not isinstance(creation_error, v.OfferUnavailable):
+                    raise RuntimeError("Création ambiguë ou refus non lié à la disponibilité : aucun nouvel essai") from None
+                # cancel_unavail avoids pending contracts on an offer that has disappeared.
+                log("Offre indisponible, aucune instance présente ; offre suivante")
+        if instance_id is None:
+            raise RuntimeError("Aucune instance créée après au plus trois essais")
+        log(f"Instance {instance_id}, résultats : {out}")
+        listing("created")
+        # Attach this public key only to this instance; no account-key mutation.
+        # https://github.com/vast-ai/vast-python/blob/master/vast.py (attach__ssh)
+        try:
+            v.api("POST", f"/instances/{instance_id}/ssh/", key, {"ssh_key": public_key.read_text().strip()})
+        except RuntimeError as attach_error:  # 17/11: the key is also on the account, Vast attached it already
+            if "already associated" not in str(attach_error):
+                raise
+            log("Clé SSH déjà attachée par le compte")
+        common = ["-i", str(ssh_key), "-o", "StrictHostKeyChecking=accept-new", "-o", "BatchMode=yes",
+                  "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15",
+                  "-o", "ServerAliveCountMax=3"]
+        ssh, scp, target, running_since = None, None, None, None
+        # 17/11: loading (image pull) took 15 min, then SSH never answered in the 5 min left of a 20 min budget
+        # counted from creation. Now: 20 min to reach "running", then 10 more min for SSH, direct then proxy.
+        while True:
+            info = listing("waiting_for_ssh")
+            if info is None:
+                raise RuntimeError("Instance disparue avant transfert (contrôle d'hôte possible)")
+            now = time.monotonic()
+            if info.get("actual_status") == "running":
+                running_since = running_since or now
+                for host, port in v.ssh_addresses(info):
+                    attempt = ["ssh", *common, "-p", str(port), f"root@{host}"]
+                    ready = subprocess.run([*attempt, "mkdir -p /workspace/app"], capture_output=True, timeout=40)
+                    if ready.returncode == 0:
+                        target, ssh, scp = f"root@{host}", attempt, ["scp", *common, "-P", str(port)]
+                        log(f"SSH prêt via {host}:{port} ({(now - started) / 60:.1f} min après la création)")
+                        break
+                    err = ready.stderr.decode(errors="replace").strip().splitlines()
+                    log(f"SSH {host}:{port} refusé : {err[-1][:160] if err else ready.returncode}")
+                if ssh:
+                    break
+                if now - running_since > 600:
+                    raise RuntimeError("SSH indisponible 10 min après le démarrage")
+            elif v.never_started(info.get("actual_status"), now - started):
+                raise RuntimeError("Instance jamais démarrée en 20 min")
+            time.sleep(10)
+        subprocess.run([*scp, str(bundle), target + ":/workspace/app/sld_bundle.tar.gz.part"],
+                       check=True, timeout=600, capture_output=True)
+        subprocess.run([*ssh, "mv /workspace/app/sld_bundle.tar.gz.part /workspace/app/sld_bundle.tar.gz"],
+                       check=True, timeout=40, capture_output=True)
+        delivered = True
+        log("Paquet livré")
+        # Reserve the last 30min for retrieval / FETCHED before the hard stop.
+        deadline = started + hard - 1800
+        while time.monotonic() < deadline:
+            info = listing("waiting_for_done")
+            if info is None or info.get("actual_status") == "stopped":
+                break
+            try:
+                # Keep a fresh copy of boot.log: if the instance dies, the reason stays on the Mac (17/11 trials).
+                subprocess.run([*scp, target + ":/workspace/home/boot.log", str(out / "boot.log")], timeout=40,
+                               capture_output=True)
+                done = subprocess.run([*ssh, "test -f /workspace/home/DONE"], timeout=40, capture_output=True)
+                if done.returncode == 0:
+                    for name in ("result.tar.gz", "boot.log", "boot_times.txt"):
+                        subprocess.run([*scp, target + f":/workspace/home/{name}", str(out / (name + ".part"))],
+                                       check=True, timeout=max(1, int(started + hard - time.monotonic() - 60)),
+                                       capture_output=True)
+                        (out / (name + ".part")).replace(out / name)
+                    fetched = True  # all files safely local before acknowledging destructive cleanup
+                    subprocess.run([*ssh, "touch /workspace/home/FETCHED"], check=True, timeout=40,
+                                   capture_output=True)
+                    log("Résultats reçus, FETCHED créé")
+                    break
+            except (subprocess.SubprocessError, OSError):
+                log("SSH/transfert échoué, nouvel essai dans 60 s")
+            time.sleep(60)
+    except BaseException as exc:
+        log(f"Échec du lancement : {type(exc).__name__}")
+        raise
+    finally:
+        try:
+            if instance_id is not None:
+                if fetched or not delivered:
+                    destroy()
+                elif listing("retaining_results"):
+                    v.api("PUT", f"/instances/{instance_id}/", key, {"state": "stopped"})
+                    for _ in range(12):
+                        current = listing("stop_check")
+                        if current is None or current.get("actual_status") == "stopped":
+                            break
+                        time.sleep(5)
+                    else:
+                        raise RuntimeError("Arrêt non confirmé : exécuter check")
+                    log("Instance arrêtée, disque conservé pour récupération (stockage encore facturé)")
+        finally:
+            status = check(key)
+    if status or not fetched:
+        raise RuntimeError("Fin incomplète : voir launcher.log et check")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cmd", choices=["offers", "check", "plan", "go"])
+    parser.add_argument("--stage", default="J1")
+    parser.add_argument("--runs", default="")
+    parser.add_argument("--bench", default="")
+    parser.add_argument("--k", type=int, default=3)
+    parser.add_argument("--hours", type=float, default=2)
+    parser.add_argument("--extra", nargs="*", default=[])
+    parser.add_argument("--disk", type=int, default=40)
+    parser.add_argument("--vcpu", type=int, default=16)
+    parser.add_argument("--ram", type=int, default=32)
+    parser.add_argument("--gpu", nargs="+", default=["RTX 3090"], help='Noms Vast entre guillemets, ou séparés par virgule')
+    parser.add_argument("--min-cuda", type=float, default=13.0)
+    parser.add_argument("--max-cost", type=float, default=.5, help="Plafond estimé en $, hypothèse 15 Go")
+    parser.add_argument("--ssh-key", default="~/.ssh/vast_ed25519")
+    a = parser.parse_args()
+    if a.cmd == "check":
+        raise SystemExit(check(v.read_key()))
+    if (not math.isfinite(a.hours) or a.hours <= 0 or not math.isfinite(a.max_cost) or a.max_cost <= 0
+            or not math.isfinite(a.min_cuda) or min(a.k, a.disk, a.vcpu, a.ram) <= 0):
+        parser.error("Ressources, heures et plafond doivent être positifs et finis")
+    job = {"stage": a.stage, "runs": [r for r in a.runs.split(",") if r], "k": a.k,
+           "hours": a.hours, "extra": a.extra}
+    if a.bench:
+        arm, ks, steps = a.bench.split(":")
+        job["bench"] = {"arm": arm, "ks": [int(k) for k in ks.split(",")], "steps": int(steps)}
+    # Validate stage/run syntax before any rental.
+    from least_action_wm.run.pod_job import Job
+    Job(**job).to_runs()
+    if a.cmd == "go" and not (job["runs"] or a.bench):
+        parser.error("go nécessite --runs ou --bench")
+    names = [name.strip() for group in a.gpu for name in group.split(",") if name.strip()]
+    query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=names)
+    query["disk_space"] = {"gte": a.disk}
+    offers = v.rank_offers(v.public_offers(query, v.read_key() if a.cmd == "go" else ""), a.disk, GB_MOVED,
+                           a.hours, a.hours + 1)
+    if not offers:
+        raise SystemExit("Aucune offre répondant aux contraintes")
+    for offer in offers[:5] if a.cmd == "offers" else offers[:1]:
+        print(f"{offer['id']} {offer.get('gpu_name')} {offer.get('geolocation')} "
+              f"reliability={offer.get('reliability')} CUDA={offer.get('cuda_max_good')} "
+              f"down={offer.get('inet_down')} up={offer.get('inet_up')} Mb/s DLPerf={offer.get('dlperf', 0):.1f} "
+              f"CPU={offer.get('cpu_name')} x{offer.get('cpu_cores_effective', 0):.0f} RAM={offer.get('cpu_ram', 0) / 1000:.0f}Go "
+              f"PCIe={offer.get('pcie_bw')}Go/s disque={offer.get('disk_bw', 0):.0f}Mo/s "
+              f"durée={float(offer['duration']) / 3600:.1f} h "
+              f"complet={v.full_cost_per_hour(offer, a.disk, GB_MOVED, a.hours):.4f} $/h "
+              f"plafond estimé={v.worst_cost(offer, a.hours, a.disk, GB_MOVED):.4f} $")
+    if a.cmd != "go":
+        print("Rien loué. Estimation : 15 Go (90 % download), marge 1 h ; disque arrêté facturé jusqu'à destruction.")
+        return
+    if v.worst_cost(offers[0], a.hours, a.disk, GB_MOVED) > a.max_cost:
+        raise SystemExit("Plafond au-delà de --max-cost : rien loué")
+    try:
+        launch(a, offers, job)
+    except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+        # Do not stringify subprocess/API exceptions, which could contain sensitive command output.
+        raise SystemExit(str(exc) if isinstance(exc, RuntimeError) else f"Échec {type(exc).__name__} : lancer check") from None
+
+
+if __name__ == "__main__":
+    main()
