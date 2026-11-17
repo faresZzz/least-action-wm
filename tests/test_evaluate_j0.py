@@ -147,3 +147,32 @@ def test_gate_brings_back_the_rollout_measures(tmp_path, monkeypatch):
     # broken on purpose: the J0 behaviour, nothing but the capacity CSV is kept
     monkeypatch.setattr(ev, "keep_results", lambda work, arm, results=None: None)
     assert not outputs_survive_a_crash(ev.evaluate, tmp_path / "broken", monkeypatch)
+
+
+def rollout_only(rollout, tmp_path, monkeypatch):
+    """The rollout rerun of 17/11: it must call run_eval.py for both arms and nothing else, and bring the outputs back."""
+    res, work, seen = fake_results(tmp_path / "results"), tmp_path / "work", []
+    monkeypatch.setattr(ev, "RESULTS", res)
+
+    def fake_run(cmd, home, log):
+        seen.append(Path(cmd[1]).name)
+        if "run_eval.py" in cmd[1]:
+            fake_results(res, text="real", files=("rollout_metrics.csv",))
+    monkeypatch.setattr(ev, "run", fake_run)
+    kept = rollout({"a0q": "a.ckpt", "b0s": "b.ckpt"}, tmp_path / "d.h5", work, "cpu")
+    back = all((work / "results" / e / "rollout_metrics.csv").read_text() == "real" for e in ev.EXP.values())
+    return kept == ["a0q", "b0s"] and back and seen == ["run_eval.py", "run_eval.py"]
+
+
+def test_rollout_reruns_only_run_eval(tmp_path, monkeypatch):
+    assert rollout_only(ev.rollout, tmp_path / "ok", monkeypatch)
+
+    def whole_eval(ckpts, dataset, work, device="cuda"):  # broken on purpose: reruns table 1 too (time and money)
+        home, kept = ev.prepare_home(Path(work) / "home", dataset), []
+        ev.fresh_results()
+        for arm, ckpt in ckpts.items():
+            for cmd in ev.eval_commands(arm, ckpt, device):
+                ev.run(cmd, home, None)
+            kept.append(arm) if ev.keep_results(work, arm) else None
+        return kept
+    assert not rollout_only(whole_eval, tmp_path / "broken", monkeypatch)

@@ -45,11 +45,23 @@ for arm, c, R in (('a0q', 'velocity', 6), ('b0s', 'position', 9)):
     tab = [par_ep(s / 'swingup_episodes.csv', c) for s in src]
     keys = sorted(tab[0], key=lambda k: -sum(t[k] for t in tab[1:]))
     eps[f'{arm}|{c}|{R}'] = [[t[k] for k in keys] for t in tab]
+# déroulé refait sur L40S le 17/11 (runs/j0_rollout) : R² latent (nous) et erreur d'angle du 25-NN (nous et papier), test
+der = {}
+for e, pn in (('j0_a0q_s0', 'exp079_a0q_lehami'), ('j0_b0s_s0', 'exp072_b0s_lewm')):
+    rm = {int(r['k']): r for r in csv.DictReader(open(f'runs/j0_rollout/results/{e}/rollout_metrics.csv')) if r['split'] == 'test'}
+    pm = {int(r['k']): r for r in csv.DictReader(open(f'runs/j0_rollout/results/{e}/probe_metrics.csv')) if r['split'] == 'test'}
+    pp = [{int(r['k']): r for r in csv.DictReader(open(PAP / 'probe_metrics' / f'{pn}_s{s}.csv')) if r['split'] == 'test'} for s in range(3)]
+    ks = sorted(rm)
+    der[e[3:6]] = dict(k=ks, r2q=[float(rm[k]['r2_q']) for k in ks],
+                       r2p=[float(rm[k]['r2_p']) for k in ks] if 'r2_p' in rm[ks[0]] else None,
+                       theta=[float(pm[k]['mae_theta__knn_gt']) for k in ks],
+                       theta_pap=[st.mean(float(q[k]['mae_theta__knn_gt']) for q in pp) for k in ks],
+                       theta_pap_et=[st.pstdev([float(q[k]['mae_theta__knn_gt']) for q in pp]) for k in ks])
 courbes = json.load(open('reports/j0_analyse/courbes.json'))
 cour = {r: [e['validate/pred_loss_epoch'] for e in ep] for r, ep in courbes.items()}
-json.dump(dict(cases=cells, episodes=eps, courbes=cour), open('reports/j0_analyse/donnees_page.json', 'w'))
+json.dump(dict(cases=cells, episodes=eps, courbes=cour, deroule=der), open('reports/j0_analyse/donnees_page.json', 'w'))
 for c in cells: print(c['t'], c['arm'], c['ligne'], c['mesure'], round(c['nous'], 4), [round(x, 4) for x in c['graines']], c['moy'], c['et'])
 # copie pour la page : un petit fichier de données, régénéré par ce script (ne pas l'éditer à la main)
 Path('docs/figures/sld-j0-donnees.js').write_text(
     '/* Généré par reports/j0_analyse/donnees_page.py à partir des fichiers bruts de J0 et du papier. Ne pas éditer. */\n'
-    'window.SLDJ0 = ' + json.dumps(dict(cases=cells, episodes=eps, courbes=cour), ensure_ascii=False) + ';\n', encoding='utf-8')
+    'window.SLDJ0 = ' + json.dumps(dict(cases=cells, episodes=eps, courbes=cour, deroule=der), ensure_ascii=False) + ';\n', encoding='utf-8')

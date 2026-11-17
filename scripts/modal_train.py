@@ -7,6 +7,7 @@
     .venv/bin/modal run --detach scripts/modal_train.py --evaluate --go   # J0 gate on the Volume's checkpoints (paid)
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go   # whole gate, tiny (cents)
     SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --bench --go   # one full J0 epoch per arm on this card
+    nohup caffeinate -i .venv/bin/modal run scripts/modal_train.py --rollout --go &   # run_eval.py alone on J0 (17/11)
 
 Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
 the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
@@ -126,6 +127,43 @@ def evaluate_gpu(sub: str, n_eval: int, planner_seeds: int):
     return (work / "j0_gate.md").read_text()
 
 
+@app.function(image=image, gpu=GPU, cpu=4.0, memory=16384, volumes={VOL: volume}, timeout=35 * 60,
+              single_use_containers=True)
+def rollout_gpu():
+    """17/11, accord de Captain (≈ 1 $ sur L40S) : run_eval.py seul sur les best.ckpt de J0 rapatriés et renvoyés sous
+    rollout/checkpoints/ ; renvoie les sorties (déroulé et sondes à chaque pas) et le journal, fichier par fichier.
+    35 min au plus (≈ 1,3 $) ; pas de réessai."""
+    import shutil
+
+    from least_action_wm.run.evaluate_j0 import rollout
+    from least_action_wm.run.train import DATA, RUNS
+
+    base, work = Path(VOL) / "rollout", Path("/root/j0_rollout")
+    work.mkdir(parents=True, exist_ok=True)
+    name = DATA["J0"][0] + ".h5"
+    shutil.copy2(Path(VOL) / "datasets" / name, work / name)
+    ckpts = {r.arm: base / "checkpoints" / r.ckpt_dir_name / "best.ckpt" for r in RUNS["J0"]}
+    try:
+        rollout(ckpts, work / name, work, "cuda")
+    finally:
+        out = {str(f.relative_to(work)): f.read_bytes() for f in work.rglob("*")
+               if f.is_file() and (f.name == "eval.log" or "results" in f.relative_to(work).parts)}
+    return out
+
+
+def upload_checkpoints():
+    """Les best.ckpt de J0 (et leur config.yaml, que run_eval.py relit) depuis runs/modal/checkpoints, sous rollout/."""
+    from least_action_wm.run.train import RUNS
+
+    with volume.batch_upload(force=True) as batch:
+        for r in RUNS["J0"]:
+            d = ROOT / "runs" / "modal" / "checkpoints" / r.ckpt_dir_name
+            for f in ("best.ckpt", "config.yaml"):
+                if not (d / f).exists():
+                    raise SystemExit(f"{d / f} missing: bring the J0 checkpoints back first")
+                batch.put_file(str(d / f), f"/rollout/checkpoints/{r.ckpt_dir_name}/{f}")
+
+
 def upload(stages):
     """Put the datasets the stages need on the Volume, once (they are not in git)."""
     have = {e.path.split("/")[-1] for e in volume.listdir("/datasets")} if _exists("/datasets") else set()
@@ -150,13 +188,28 @@ def _exists(path):
 
 @app.local_entrypoint()
 def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False,
-         gpu: bool = False, evaluate: bool = False, bench: bool = False):
+         gpu: bool = False, evaluate: bool = False, bench: bool = False, rollout: bool = False):
     from least_action_wm.run.train import RUNS, epochs_of_last_launch
 
     runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
             and (not seeds or str(r.seed) in seeds.split(","))]
     if evaluate and (stage != "J0" or arms or seeds or (smoke and not gpu)):
         raise SystemExit("--evaluate is the J0 gate: both J0 arms, on the GPU (with --smoke, add --gpu)")
+    if rollout:
+        if smoke or evaluate or bench or stage != "J0" or arms or seeds:
+            raise SystemExit("--rollout reruns run_eval.py alone on both J0 checkpoints, on SLD_GPU")
+        print(f"J0 rollout rerun on GPU {GPU}: run_eval.py only, both arms, 35 min at most")
+        if not go:
+            print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
+            return
+        upload(["J0"])
+        upload_checkpoints()
+        out = ROOT / "runs" / "j0_rollout"
+        for rel, data in rollout_gpu.remote().items():
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            (out / rel).write_bytes(data)
+        print("written under", out, "- now delete the Volume: .venv/bin/modal volume delete sld-train")
+        return
     if bench and (smoke or evaluate or stage != "J0"):
         raise SystemExit("--bench times one full J0 epoch per arm on SLD_GPU, alone")
     if bench:

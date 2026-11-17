@@ -6,8 +6,8 @@ Sources : `reports/j0_gate.md` (porte), `runs/j0_eval/` (nos sorties : sondes, 6
 `table2.py`, `deroule.py` (données du papier seulement), `courbes.py`, `donnees_page.py` (données des figures de la page).
 Relecture indépendante (Codex, fichiers seuls) : `reports/j0_analyse/codex/relecture.txt`, 12 constats, tous repris ici.
 
-**Les deux chiffres.** Constats : 16. Encore ouverts : 5 (points 8, 9, 10, 12 et 13) ; les défauts de l'outil
-(point 11) sont corrigés, le reste est établi.
+**Les deux chiffres.** Constats : 17. Encore ouverts : 4 (points 9, 10, 12 et 13) ; le point 8 est mesuré depuis (point
+17), les défauts de l'outil (point 11) sont corrigés, le reste est établi.
 
 **Statut de la porte.** Condition de reproduction (tables 1 et 2) : satisfaite. Condition du devis sous le plafond :
 pas encore faite. La porte de J0 reste donc ouverte tant que le devis n'est pas refait (protocole, « Ordre des
@@ -77,8 +77,8 @@ expériences et portes »).
 
 ## Ce que cela implique pour J1
 
-12. **Avant J1 : refaire les mesures manquantes de J0 sur les vrais points** (lecture seule, aucun entraînement) : déroulé
-    jusqu'à 76 pas avec le R² de la position latente, erreur à un pas selon la vitesse et l'angle, coordonnées plafonnées,
+12. **Avant J1 : refaire les mesures manquantes de J0 sur les vrais points** (lecture seule, aucun entraînement) : ~~déroulé
+    jusqu'à 76 pas avec le R² de la position latente~~ (fait, point 17), erreur à un pas selon la vitesse et l'angle, coordonnées plafonnées,
     poids de la vitesse de LeWM. Sur le processeur du Mac (gratuit, long : la table 1 de LeHami prend ~40 min sur L4) ou
     ≈ 1 $ sur L40S (estimé). Choix de Captain.
 13. **Le devis de J1 sera plus lourd que l'estimation du protocole** (0,8 h par entraînement) : mesuré 1,2 h (a0q) et
@@ -96,3 +96,20 @@ expériences et portes »).
 16. **LeWM n'est pas aveugle à la vitesse en J1** : son coût y porte sur (z, z − z précédent), le but étant un clip de 3
     images. Un échec de LeWM au niveau « tenu » ne s'attribuera à la vitesse qu'après avoir vérifié que ce coût la voit
     (poids de la vitesse, point 12). b3f reste rapporté à côté de chaque chiffre.
+
+## Ajout du 17/11, 1 h 50 : le déroulé remesuré sur L40S (accord de Captain, ≈ 1 $)
+
+17. **Le premier risque, mesuré sur nos vrais points** (`scripts/modal_train.py --rollout`, `run_eval.py` seul, même
+    carte L40S ; ≈ 24 min de bout en bout, moins de 1 $ ; sorties dans `runs/j0_rollout/results/`, toutes revenues sauf
+    les trois fichiers de `dump_probe_fit_scatter.py`, volontairement pas relancé ; sondes entraînées à neuf ; Volume
+    supprimé, aucune app). `deroule.py` :
+    - Notre déroulé redonne celui du papier : erreur d'angle du 25-NN 0,29 / 0,56 / 0,68 / 0,83 rad à 10 / 30 / 40 /
+      76 pas pour LeHami (papier 0,32 / 0,60 / 0,71 / 0,89), 0,10 / 0,40 / 0,48 / 0,87 pour LeWM (0,11 / 0,42 / 0,60 /
+      0,97) ; un peu en dessous du papier aux longs horizons.
+    - Règle du protocole (horizon informatif si le R² de la position latente dépasse 0,5) : LeHami informatif jusqu'à
+      76 pas (R² de q 0,92 à 21, 0,88 à 42, 0,73 à 76) ; LeWM jusqu'à 65 pas (0,83 à 21, 0,67 à 42, sous 0,5 dès 66).
+    - **L'impulsion latente de LeHami se perd vite** : R² de p sous 0,5 dès 8 pas (la longueur du déroulé supervisé),
+      négatif avant 20 pas, −5,2 à 76. La sonde le confirme : R²(ω) du 25-NN 0,44 à 10 pas, 0,46 à 30, ≈ 0 à 40.
+    - Pour J1 : la rivale « précision longue » est vivante (à 42 pas, position de LeHami plus fidèle que celle de LeWM,
+      0,88 contre 0,67) ; d'où l'importance de lire chaque chiffre du gradient à côté du CEM. L'horizon de 81 images de J1
+      dépasse ce que ce jeu permet de mesurer (76 pas) ; la même mesure sur le pendule faible se fera en J1.

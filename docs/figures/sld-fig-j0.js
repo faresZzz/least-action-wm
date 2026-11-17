@@ -3,6 +3,7 @@
    - figSLDJ0Carte(el)    : la carte des 24 cases (fenêtre du papier, ses 3 graines, notre graine 0).
    - figSLDJ0Episodes(el) : succès épisode par épisode, nous contre les 3 graines du papier, sur les mêmes 50 épisodes.
    - figSLDJ0Courbes(el)  : erreur de prédiction de validation, époque par époque.
+   - figSLDJ0Deroule(el)  : le déroulé en boucle ouverte, refait sur L40S le 17/11 (R² latent, erreur d'angle contre le papier).
    figSLDJ0Carte.verifier() renvoie le nombre de cases décisives dans la fenêtre imprimée (doit valoir 12). */
 (function () {
   'use strict';
@@ -114,6 +115,41 @@
     runs.forEach(function (r) {
       var v = K[r[0]];
       svg.append('path').attr('class', 'j0-line').attr('stroke', r[2]).attr('d', d3.line().x(function (d, i) { return X(i + 1); }).y(function (d) { return Y(d); })(v));
+    });
+  };
+  window.figSLDJ0Deroule = function (el) {
+    if (absent(el) || !window.SLDJ0.deroule) return; injecte();
+    var D = window.SLDJ0.deroule, M = [['a0q', 'LeHami', 'var(--c-x)'], ['b0s', 'LeWM', 'var(--c-grid)']];
+    el.innerHTML = '<div class="j0-root"><div class="j0-grp">R² de la position latente prédite (seuil du protocole : 0,5)</div><div class="j0-plot" data-p="r2"></div>' +
+      '<div class="j0-grp">Erreur d’angle lue dans le déroulé (25-NN, rad) : trait plein nous, pointillé et bande le papier</div><div class="j0-plot" data-p="th"></div>' +
+      '<div class="j0-leg">' + M.map(function (m) { return '<span><i style="width:18px;height:3px;background:' + m[2] + '"></i>' + m[1] + '</span>'; }).join('') +
+      '<span><i style="width:18px;height:3px;background:var(--c-j)"></i>impulsion latente p de LeHami (R²)</span></div></div>';
+    var W = 600, H = 210, m = { l: 46, r: 12, t: 12, b: 28 };
+    function plot(sel, y0, y1, ticks) {
+      var svg = d3.select(el.querySelector(sel)).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('preserveAspectRatio', 'none');
+      var X = d3.scaleLinear().domain([0, 76]).range([m.l, W - m.r]), Y = d3.scaleLinear().domain([y0, y1]).range([H - m.b, m.t]).clamp(true);
+      [0, 10, 20, 30, 42, 60, 76].forEach(function (t) { svg.append('text').attr('class', 'j0-tick').attr('x', X(t)).attr('y', H - 9).attr('text-anchor', 'middle').text(t); });
+      ticks.forEach(function (t) {
+        svg.append('line').attr('class', 'j0-ax').attr('x1', m.l).attr('x2', W - m.r).attr('y1', Y(t)).attr('y2', Y(t));
+        svg.append('text').attr('class', 'j0-tick').attr('x', m.l - 6).attr('y', Y(t) + 4).attr('text-anchor', 'end').text(t);
+      });
+      svg.append('text').attr('class', 'j0-tick').attr('x', W - m.r).attr('y', H - 21).attr('text-anchor', 'end').text('pas de déroulé');
+      return { svg: svg, X: X, Y: Y };
+    }
+    var a = plot('[data-p="r2"]', -0.5, 1, [-0.5, 0, 0.5, 1]);
+    a.svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', a.Y(.5)).attr('y2', a.Y(.5)).attr('stroke', 'var(--board-soft)').attr('stroke-dasharray', '4 4');
+    M.forEach(function (mm) {
+      var d = D[mm[0]], ln = d3.line().x(function (v, i) { return a.X(d.k[i]); }).y(function (v) { return a.Y(v); });
+      a.svg.append('path').attr('class', 'j0-line').attr('stroke', mm[2]).attr('d', ln(d.r2q));
+      if (d.r2p) a.svg.append('path').attr('class', 'j0-line').attr('stroke', 'var(--c-j)').attr('stroke-width', 1.5).attr('d', ln(d.r2p));
+    });
+    var b = plot('[data-p="th"]', 0, 1.2, [0, 0.4, 0.8, 1.2]);
+    M.forEach(function (mm) {
+      var d = D[mm[0]], ln = function (arr) { return d3.line().x(function (v, i) { return b.X(d.k[i]); }).y(function (v) { return b.Y(v); })(arr); };
+      b.svg.append('path').attr('fill', mm[2]).attr('fill-opacity', .15).attr('d', d3.area().x(function (v, i) { return b.X(d.k[i]); })
+        .y0(function (v, i) { return b.Y(v - 2 * d.theta_pap_et[i]); }).y1(function (v, i) { return b.Y(v + 2 * d.theta_pap_et[i]); })(d.theta_pap));
+      b.svg.append('path').attr('class', 'j0-line').attr('stroke', mm[2]).attr('stroke-dasharray', '5 4').attr('stroke-width', 1.5).attr('d', ln(d.theta_pap));
+      b.svg.append('path').attr('class', 'j0-line').attr('stroke', mm[2]).attr('d', ln(d.theta));
     });
   };
 })();

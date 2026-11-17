@@ -192,3 +192,22 @@ def evaluate(ckpts, dataset, work, device="cuda", n_eval=50, planner_seeds=3, ce
     rows, ok = gate(table1(work / "capacity_probes.csv"), t2, cells)
     (work / "j0_gate.md").write_text(report(rows, ok, cells))
     return rows, ok
+
+
+def rollout(ckpts, dataset, work, device="cuda"):
+    """Only LeHami's run_eval.py on {arm: best.ckpt}: probes, then the open-loop rollout to 76 steps (the episodes have
+    80 frames), with the probe metrics and the latent R2 at every step k (protocol, J0: rival "long accuracy", horizon
+    informative when the latent position R2 exceeds 0.5). Redone on 17/11 because the J0 gate lost these outputs. No
+    table 2, no capacity CSV: the gate itself is not rerun. Returns the arms whose outputs came back."""
+    work = Path(work)
+    home = prepare_home(work / "home", dataset)
+    log = work / "eval.log"
+    fresh_results()
+    kept = []
+    for arm, ckpt in ckpts.items():
+        try:
+            run(eval_commands(arm, ckpt, device)[0], home, log)
+        finally:
+            if keep_results(work, arm):
+                kept.append(arm)
+    return kept

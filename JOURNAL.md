@@ -624,3 +624,15 @@ indépendante (Codex, fichiers seuls, 12 constats, tous repris) dans `reports/j0
   encore à l'époque 35).
 - Page SLD mise à jour (section « Les résultats, à leur place », 3 figures : carte des 24 cases, carte des 50 épisodes,
   courbes), republiée en version 17.
+
+## 2026-11-17 — déroulé de J0 remesuré sur L40S (accord de Captain, 01 h 24 : « refait sur L40S […] tant que c'est 1 $ »)
+
+But de Captain : mêmes résultats sur la même carte, et vérifier que l'outil corrigé rapatrie bien tout.
+- `evaluate_j0.rollout` (`run_eval.py` seul, les deux points de J0) et `modal_train.py --rollout` (best.ckpt et
+  config.yaml envoyés sous `rollout/`, 35 min au plus, sans réessai ; les sorties reviennent fichier par fichier). Test
+  dans les deux sens (une version qui relance aussi la table 1 échoue).
+- Lancé à 01 h 25 (nohup + caffeinate), fini à 01 h 49, ≈ 0,9 $ au plus. **Tout est revenu** : 9 fichiers par modèle,
+  les mêmes que dans `results/` sauf les 3 de `dump_probe_fit_scatter.py`, pas relancé exprès ; `summary.json` pointe sur
+  les vrais points ; sondes entraînées à neuf (aucune reprise de cache). Volume supprimé, aucune app.
+- Résultats (`reports/j0_analyse.md`, point 17) : notre déroulé redonne celui du papier ; position latente informative
+  (R² > 0,5) jusqu'à 76 pas pour LeHami, 65 pour LeWM ; l'impulsion de LeHami se perd dès 8 pas. Page : figure du déroulé.
