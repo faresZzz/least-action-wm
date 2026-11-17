@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tarfile
@@ -27,7 +28,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "runs" / "runpod"
 SKIP_DIRS = {".git", "__pycache__", "results", "logs", "outputs", "wandb", ".venv"}
 SKIP_SUFFIX = (".h5", ".ckpt", ".egg-info")
-RATE = {"NVIDIA GeForce RTX 4090": 0.34, "NVIDIA GeForce RTX 3090": 0.22, "NVIDIA GeForce RTX 5090": 0.69, "NVIDIA L40S": 0.79}  # Community, docs 12/11/2026; real rate read at launch
+RATE = {"NVIDIA GeForce RTX 4090": 0.34, "NVIDIA GeForce RTX 3090": 0.22, "NVIDIA GeForce RTX 5090": 0.69,
+        "NVIDIA L40S": 0.79, "NVIDIA RTX A5000": 0.16, "NVIDIA RTX A4000": 0.17, "NVIDIA RTX A4500": 0.19,
+        "NVIDIA RTX 4000 Ada Generation": 0.20, "NVIDIA GeForce RTX 3090 Ti": 0.27, "NVIDIA GeForce RTX 4080": 0.27,
+        "NVIDIA GeForce RTX 4080 SUPER": 0.28, "NVIDIA RTX A6000": 0.33}  # Community, RunPod catalog 17/11 22:30
 
 
 def make_bundle(dest: Path) -> Path:
@@ -106,14 +110,46 @@ def main():
             shutil.rmtree(out, ignore_errors=True)
             raise
         print("pod created:", pod.get("id"), "- results will land in", out, flush=True)
+
+        def snapshot(tag):  # evidence for RunPod support if the pod misbehaves: what RunPod said about it, no env
+            info = subprocess.run(["runpodctl", "pod", "get", pod.get("id")], capture_output=True, text=True,
+                                  env={**os.environ, "RUNPOD_API_KEY": key}, check=False).stdout
+            try:
+                d = {k: v for k, v in json.loads(info).items() if k not in ("env", "dockerStartCmd")}
+            except ValueError:
+                d = {"raw": info[:2000]}
+            d["_at"], d["_tag"] = time.strftime("%Y-%m-%d %H:%M:%S %z"), tag
+            with open(out / "pod_snapshots.jsonl", "a") as f:
+                f.write(json.dumps(d) + "\n")
+            return d
+        snapshot("created")
         deadline = time.time() + hard
+        t_created, t_seen = time.time(), 0.0
         while sender.poll() is None and time.time() < deadline:  # never listen for results while the bundle is
             time.sleep(5)                                          # still on its way (one relay, one room at a time)
+            if time.time() - t_seen > 60:  # a host that never starts its container still bills: give it 20 min
+                t_seen = time.time()
+                d = snapshot("waiting")
+                status = d.get("runtimeStatus")
+                if d.get("code") == "not_found" or "not_found" in d.get("raw", ""):  # the pod deleted itself: its host check failed (driver < CUDA 13, bad card)
+                    sender.terminate()
+                    sender.wait()
+                    print("pod deleted itself before the bundle (host check failed)", flush=True)
+                    break
+                if rp.never_started(status, time.time() - t_created):
+                    sender.terminate()
+                    sender.wait()
+                    print(f"pod never started its container ({status}) after 20 min", flush=True)
+                    break
         if sender.returncode != 0:
-            rp.api("DELETE", f"/pods/{pod.get('id')}", key)  # it would only wait for a bundle that never comes
+            try:
+                rp.api("DELETE", f"/pods/{pod.get('id')}", key)  # it would only wait for a bundle that never comes
+            except RuntimeError:  # already gone (it deleted itself)
+                pass
             raise SystemExit(f"the bundle did not reach the pod (send exit {sender.returncode}, see send.log): "
                              "pod deleted")
         print("bundle delivered to the pod", flush=True)
+        snapshot("bundle_delivered")
         def got(code):  # a wrong relay index fails at once ("room not ready"); the right one blocks until done
             r = subprocess.run(["runpodctl", "receive", code], cwd=out, timeout=3600, check=False,
                                capture_output=True, text=True)

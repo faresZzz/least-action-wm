@@ -122,8 +122,9 @@ def pack(home: Path, dest: Path, verdicts: dict, results: dict) -> Path:
     manifest.write_text(json.dumps({"results": results, "verdicts": verdicts}, indent=1))
     with tarfile.open(dest, "w:gz") as tar:
         tar.add(manifest, arcname="job_result.json")
-        if (home / "bench.json").exists():
-            tar.add(home / "bench.json", arcname="bench.json")
+        for name in ("bench.json", "boot.log", "boot_times.txt"):  # boot.*: where the pod's time went (install...)
+            if (home / name).exists():
+                tar.add(home / name, arcname=name)
         for sub in ("checkpoints", "logs", "logs_bench"):  # logs_bench: why a bench run failed, if one did
             if (home / sub).exists():
                 tar.add(home / sub, arcname=sub)

@@ -894,3 +894,35 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   arrêtée (soirée : rien de long sans Captain). **4090 et 5090 non mesurées.**
 - **Facturation RunPod réelle du 17/11** (`runpodctl billing pods`) : 0,163 $ (3090 mesurée 0,149 $ ; trois pods
   avortés 0,014 $ ; la 4090 bloquée n'apparaît pas). Crédit restant ≈ 9,84 $.
+- **Correction (22 h 30, Captain : solde RunPod 9,62 $)** : dépense réelle ≈ 0,38 $, pas 0,16 $. La facturation par
+  pod montre maintenant 0,182 $ (3090 : 0,168 $) ; l'écart restant (≈ 0,20 $) correspond à la 4090 bloquée 33 min
+  (0,34 $/h × 0,55 h ≈ 0,19 $), qui n'apparaît pas encore dans `billing pods` : un pod qui ne démarre pas **est facturé**.
+  Corrigé : le lanceur supprime un pod dont le conteneur ne tourne pas 20 min après sa création (test dans les deux
+  sens). Veille de nuit sur la 4090 (`runs/runpod/wait_4090.sh`, demande de Captain) : arrêt au premier résultat, après
+  2 pods sans résultat, ou au bout de 12 h. V100 écartée : torch 2.15 ne prend plus en charge Volta (sm_70) en CUDA 13.
+- **22 h 36** : Captain : « non laisse juste la 4090 » ; pas de comparaison des autres cartes, seule la veille 4090 continue.
+- **22 h 40, installation de 46 min : on mesure avant de choisir** (question de Captain sur une image préchargée).
+  Le script de démarrage du pod note l'heure de chaque étape (paquet reçu, uv prêt, `uv sync` = téléchargement +
+  installation, compilation du bytecode à part, début du banc) et garde tout ce qu'il affiche (`boot.log`) ; les deux
+  fichiers reviennent dans l'archive des résultats (test dans les deux sens). Le prochain pod (veille 4090) dira où
+  passe le temps. Pistes ensuite : image Docker avec l'environnement déjà installé (registre : compte de Captain),
+  volume réseau (Secure seulement), ou simple réglage si c'est la compilation.
+- **22 h 38 → 22 h 50, 4090 obtenue (tyvstff20kb3cb, 8 vCPU demandés) mais hôte défectueux** : paquet livré, installation
+  ≈ 10 min seulement (contre 46 sur l'hôte 3090 : la durée dépend de l'hôte), puis les 7 entraînements du banc échouent
+  en 10 s : « RuntimeError: CUDA unknown error » à l'initialisation de CUDA (nvidia-smi voyait pourtant la carte, 24 Go).
+  Défaut de l'hôte, pas de notre code (le même paquet tourne sur la 3090). Pod supprimé par lui-même, ≈ 0,07 $. La
+  veille prenait tout résultat reçu pour un succès : corrigé, un banc sans vitesse compte comme un pod raté (2 au plus).
+  Veille relancée (demande de Captain : faire le test 4090).
+- **23 h 00, contrôle de l'hôte avant l'installation** (Captain : « vérifier ça avant de passer du temps à prendre un
+  pod »). Le pod interroge d'abord le pilote (libcuda, sans torch) : version CUDA du pilote ≥ 13, puis contexte et petite
+  allocation sur la carte ; sinon il se supprime aussitôt, et le Mac, qui le voit disparaître, passe à l'hôte suivant.
+  Rien ne prouve que RunPod respecte `minCudaVersion` : à 20 h 05 et 22 h 30, le catalogue n'avait aucune 4090 en
+  CUDA 13, et une 4090 a quand même été attribuée ; la cause de « CUDA unknown error » (vieux pilote ou carte en mauvais
+  état) reste inconnue. Test avec un faux libcuda (pilote 13.2 accepté ; 12.8, erreur 999, contexte ou allocation
+  refusés), qui échoue sur deux versions cassées exprès (plancher 12, allocation ignorée). Veille 4090 relancée.
+- **23 h 05, facturation relue (correction de la correction)** : la 4090 bloquée (tlj8vnf78x7ahw) apparaît maintenant :
+  **0,0406 $**, pas ≈ 0,19 $ (mon calcul de 22 h 30 était une déduction fausse). Total affiché par pod : 0,2395 $ (3090
+  mesurée 0,1848 $), la 4090 défectueuse de 22 h 38 pas encore affichée. Le solde de 9,62 $ vu par Captain ne
+  s'explique pas entièrement par ces lignes (facturation en retard ou montant réservé : inconnu). Dossier pour le support
+  RunPod : `runs/runpod/incidents/` (deux pods à réclamer). Désormais chaque pod garde `pod_snapshots.jsonl` et
+  `launcher.log`, et la veille ajoute chaque tentative à `runs/runpod/launch_history.log`.

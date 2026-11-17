@@ -189,9 +189,9 @@ Même banc sur une RTX 3090 de RunPod Community (16 cœurs, 62 Go, 0,22 $/h, pil
     entre le ralentissement des entraînements et celui des puissances de calcul brutes, hypothèse ; ses lots de GD à
     découper pour 24 Go) ; **total ≈ 8 à 16 $**.
 25. **L'installation de l'environnement prend environ 46 min dans un pod** (torch 2.15 et CUDA 13 téléchargés), à
-    payer une fois par pod ; et un hôte RunPod peut ne jamais démarrer (une 4090 bloquée 33 min, supprimée, rien
-    facturé). Il faut un pilote CUDA ≥ 13 (filtre du lanceur). 4090 et 5090 : non mesurées (aucun hôte utilisable).
-    Dépense RunPod du 17/11 : 0,16 $ (facturation).
+    payer une fois par pod ; et un hôte RunPod peut ne jamais démarrer (une 4090 bloquée 33 min, supprimée, facturée
+    0,04 $). Il faut un pilote CUDA ≥ 13 (filtre du lanceur). 4090 et 5090 : non mesurées (aucun hôte utilisable).
+    Dépense RunPod du 17/11 : 0,24 $ par pod (solde affiché 9,62 $, écart non expliqué).
 
 ## La porte de J0
 

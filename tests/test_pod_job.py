@@ -91,5 +91,7 @@ def test_bench_job_is_read_from_the_environment_and_its_file_is_packed(tmp_path)
     names = tarfile.open(pj.pack(home, tmp_path / "r.tgz", {}, {})).getnames()
     assert "bench.json" in names  # the measure must come back with the results
     assert "logs_bench/k1_0.log" in names  # and the bench logs, to read a failed bench run
+    (home / "boot_times.txt").write_text("1 boot\n")
+    assert "boot_times.txt" in tarfile.open(pj.pack(home, tmp_path / "r3.tgz", {}, {})).getnames()  # install timing
     (home / "bench.json").unlink()
     assert "bench.json" not in tarfile.open(pj.pack(home, tmp_path / "r2.tgz", {}, {})).getnames()  # absent: not invented

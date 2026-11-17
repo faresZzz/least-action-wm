@@ -107,3 +107,11 @@ def receive_any(phrase: str, run, max_index: int = 32) -> str | None:
         if run(f"{phrase}-{i}"):
             return f"{phrase}-{i}"
     return None
+
+
+START_LIMIT_S = 1200  # 17/11: a 4090 host stayed "initializing / awaiting_container" 33 min (billed) and never started
+
+
+def never_started(runtime_status: str | None, waited_s: float, limit_s: float = START_LIMIT_S) -> bool:
+    """True when the pod has had `limit_s` to start its container and still is not running: delete it, it bills."""
+    return waited_s >= limit_s and (runtime_status or "").lower() != "running"

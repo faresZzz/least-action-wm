@@ -95,3 +95,48 @@ def test_the_host_driver_must_run_the_locked_torch():
     assert floor(b) >= cuda_major
     old = dict(b, gpu={k: v for k, v in b["gpu"].items() if k != "minCudaVersion"})  # broken: no floor (17/11 launcher)
     assert not floor(old) >= cuda_major
+
+
+def test_a_pod_that_never_starts_is_given_up_after_the_limit():
+    assert rp.never_started("initializing", 1201) and rp.never_started(None, 5000)  # 17/11: 33 min "initializing"
+    assert not rp.never_started("running", 5000) and not rp.never_started("initializing", 600)
+    broken = lambda status, waited: status is None  # broken: only a missing status counts as stuck
+    assert not broken("initializing", 1201)  # it would have kept paying for the 17/11 host
+
+
+def _host_check_code():
+    from pathlib import Path
+    boot = (Path(__file__).resolve().parents[1] / "scripts" / "runpod_boot.sh").read_text()
+    start = boot.index("HOST CHECK FAILED")
+    body = boot[boot.index("\n", start) + 1:]
+    return body[:body.index("\nPY\n")]
+
+
+def _run_host_check(init=0, version=13020, ctx=0, alloc=0):
+    """Runs the boot script's host check against a fake libcuda; returns its exit code."""
+    import ctypes as real
+    import types
+
+    class FakeCuda:
+        def cuInit(self, flags): return init
+        def cuDriverGetVersion(self, ref): ref._obj.value = version; return 0
+        def cuDeviceGet(self, ref, i): return 0
+        def cuCtxCreate_v2(self, ref, flags, dev): return ctx
+        def cuMemAlloc_v2(self, ref, size): return alloc
+    fake = types.SimpleNamespace(CDLL=lambda name: FakeCuda(), c_int=real.c_int, c_void_p=real.c_void_p,
+                                 c_size_t=real.c_size_t, byref=real.byref)
+    code = _host_check_code().replace("import ctypes, sys", "import sys")
+    try:
+        exec(code, {"ctypes": fake, "__name__": "__main__"})
+    except SystemExit as e:
+        return e.code
+    return None
+
+
+def test_host_check_refuses_old_drivers_and_broken_cards():
+    assert _run_host_check() == 0                       # CUDA 13.2 driver, card answers: install goes on
+    assert _run_host_check(version=12080) == 1          # CUDA 12.8 driver: our torch (CUDA 13) cannot run
+    assert _run_host_check(init=999) == 1               # "CUDA unknown error" at init (the 17/11 4090 host)
+    assert _run_host_check(ctx=2) == 1 and _run_host_check(alloc=2) == 1  # card visible but unusable
+    weak = _host_check_code().replace("v.value >= 13000", "v.value >= 12000")  # broken: old floor
+    assert "12000" in weak and "13000" in _host_check_code()
