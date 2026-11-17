@@ -636,3 +636,50 @@ But de Captain : mêmes résultats sur la même carte, et vérifier que l'outil 
   les vrais points ; sondes entraînées à neuf (aucune reprise de cache). Volume supprimé, aucune app.
 - Résultats (`reports/j0_analyse.md`, point 17) : notre déroulé redonne celui du papier ; position latente informative
   (R² > 0,5) jusqu'à 76 pas pour LeHami, 65 pour LeWM ; l'impulsion de LeHami se perd dès 8 pas. Page : figure du déroulé.
+
+## 2026-11-17 — fermer J0 : règles des trois mesures, écrites AVANT tout calcul (validation de Captain, 17/11)
+
+Ordre validé par Captain : coût, géométrie, gramien et fidélité (sur le Mac), puis le devis, puis la clôture. Aucune de
+ces mesures n'a encore été calculée sur un point de J0 quand ces lignes sont écrites. Points : `runs/modal/checkpoints/`
+(best.ckpt de a0q et b0s). Jeu : `data/pendulum_swingup.h5` (celui de LeHami, dessiné avec L_max = 1,4 m : l'adaptateur
+dessine comme ce jeu, contrôlé image par image), découpage du papier (`split_pendulum_swingup_episode_srnn_K80_val.15_seed42.json`).
+
+- **Commun.** Les 2 000 instants de la tâche 7 (100 épisodes × 20 instants, graine 0) sont tirés parmi les **630
+  épisodes d'entraînement** du découpage. Ils donnent σ et son plancher (règle de la tâche 7, inchangée) et la sonde non
+  linéaire (règle de la tâche 7, inchangée), qui sert aux mesures 2 et 3. Erreur de la sonde rapportée sur ses 20 % tenus
+  à l'écart.
+- **Mesure 1, part des coordonnées plafonnées.** La règle de la tâche 7 s'applique telle quelle : part des coordonnées
+  dont σ_i < σ_min, par bloc (q, p pour a0q ; z, Δz pour b0s). Plus de 25 % dans un bloc : la règle revient ici, datée,
+  avant toute évaluation de J1.
+- **Mesure 1 bis, poids de la vitesse dans le coût.** Pendule de 1 m et 1 kg, but = le clip immobile en haut
+  (`goal()`), coût = le terme de but de J (σ et plancher du modèle). Erreur d'angle pure : clip immobile à θ = π ± δ,
+  δ ∈ {0,05 ; 0,1 ; 0,2 ; 0,4} rad. Erreur de vitesse pure : les images du mouvement libre (couple nul, sans frottement)
+  qui arrive à θ = π à la dernière image avec la vitesse ± ω, ω ∈ {0,25 ; 0,5 ; 1 ; 2} rad/s (simulé depuis (π, ∓ω) puis
+  retourné dans le temps). Chaque coût est la moyenne des deux signes. **Lecture** : ρ = C_vitesse(0,5 rad/s) /
+  C_angle(0,1 rad), les deux bords de la boîte de succès ; et la part du bloc vitesse (p ou Δz) dans C_vitesse(0,5).
+  **Règle** : si ρ < 0,1 pour un modèle (une erreur de vitesse au bord de la boîte coûte moins du dixième d'une erreur
+  d'angle au bord), ou si ρ(b0s) < 0,1 × ρ(a0q), le poids de la vitesse revient ici, daté, avant toute évaluation de J1,
+  avec le poids w du bloc Δz qui donnerait à b0s le ρ de a0q ; il ne change pas en silence. Sinon il reste à 1.
+- **Mesure 2, géométrie (erreur à un pas).** Les 135 épisodes de test, chaque instant t qui a son contexte et une image
+  suivante. Un pas = une image, sous le vrai couple (a0q : `predictor` une fois ; b0s : `predict` avec les couples vrais
+  de ses 3 instants). Deux erreurs : **latente**, (1/d) Σ_i ((ẑ_i − z_i) / max(σ_i, σ_min))² entre l'état prédit et l'état
+  encodé depuis la vraie image suivante (a0q : (q, p) ; b0s : z), à l'échelle du coût ; **physique**, |angle| et |ω| entre
+  la sonde lue sur l'état prédit et sur l'état encodé vrai (même sonde). Tranches : |ω| vrai à l'instant t, bords
+  {0, 1, 2, 3, 5, ∞} rad/s ; θ ramené dans (−π, π], 8 secteurs de π/4 (0 = en bas). **Lecture** : R_ω = médiane de
+  l'erreur latente dans la tranche |ω| ≥ 5 / médiane dans |ω| < 1, par modèle ; intervalle à 95 % par rééchantillonnage
+  des épisodes (1 000 tirages, graine 0), ainsi que pour R_ω(a0q) / R_ω(b0s). **Règle** : la rivale « géométrie » est dite
+  soutenue sur le pendule de J0 si l'intervalle de R_ω(a0q) / R_ω(b0s) est tout entier au-dessus de 1 ; affaiblie s'il est
+  tout entier en dessous ou contient 1 (pas morte : elle se rejoue en J3). Soutenue, elle entre au plan d'analyse de J1
+  (tout échec de LeHami se lit aussi par tranche de vitesse) ; elle ne change aucun réglage de J1. Par angle : rapport
+  du secteur le pire au meilleur, descriptif. L'erreur physique est rapportée à côté, sans décider.
+- **Mesure 3, gramien et fidélité.** Instruments de la tâche 7 tels quels (`metrics/sensitivity.py`, suites de couples
+  de `scripts/task7_smoke.py` : plan nul, plan au hasard graine 0, plan optimal à H = 42), pendule 1 m 1 kg sans
+  frottement, départ en bas au repos après 5 images libres, H ∈ {9, 21, 42, 81}. C'est un essai de l'instrument, pas un
+  résultat de J1. **Règle de lisibilité** (si elle échoue, l'instrument revient ici avant J1) : la sonde lit l'angle à
+  moins de 0,1 rad et ω à moins de 0,5 rad/s en moyenne sur sa part tenue à l'écart (sinon elle ne peut pas lire la
+  boîte de succès) ; pour chaque H et chaque plan, W_H du modèle est fini et sa trace > 0. **Attendu écrit d'avance,
+  qui ne décide rien** : l'impulsion de LeHami se perd dès 8 pas (déroulé du 17/11), donc son cosinus de fidélité
+  médian devrait être plus bas pour les couples plus vieux que 8 images (âge ≥ 3 blocs) que pour les plus récents.
+- **Tests dans les deux sens** pour chaque calcul nouveau (vraie version qui passe, version fausse exprès qui échoue,
+  gardée dans la suite). Question ouverte, à Captain après les mesures 2 et 3 : allonger le déroulé supervisé (8 → 16 ou
+  32 pas), « à évaluer », pas adopté.
