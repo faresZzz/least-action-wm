@@ -113,3 +113,18 @@ def readable(probe_report, gramians, max_angle=0.1, max_omega=0.5):
     probe_ok = probe_report["angle_rad"] < max_angle and probe_report["omega_rad_s"] < max_omega
     gram_ok = all(math.isfinite(g["model"]["trace"]) and g["model"]["trace"] > 0 for g in gramians)
     return {"probe": bool(probe_ok), "gramian": bool(gram_ok), "readable": bool(probe_ok and gram_ok)}
+
+
+# ---- closing J0, check 4: can the images show a given speed near the top? ----
+def identical_pair_share(omega, L=1.0, L_max=1.0, n_phase=200, half_width=0.1, dt=0.1):
+    """Share of successive frame pairs that are pixel-identical, for free motions arriving near the top at speed omega.
+
+    Arrival angles pi + phi, phi regular in [-half_width, half_width]; each pair is the last two frames of the clip.
+    """
+    from least_action_wm.models.dynamics import render
+    same = 0
+    for phi in np.linspace(-half_width, half_width, n_phase):
+        th = arriving_clip(omega, 2, theta_end=math.pi + phi, L=L, dt=dt)
+        f = render(th, L=L, L_max=L_max)
+        same += int(np.array_equal(f[0], f[1]))
+    return same / n_phase

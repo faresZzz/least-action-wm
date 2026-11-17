@@ -6,7 +6,7 @@ Calculs : `scripts/j0_close.py` (Mac, processeur, ≈ 4 min) → `runs/j0_close/
 `tests/test_dynamics.py`). Points de J0 : best.ckpt de a0q (LeHami) et b0s (LeWM), graine 0. Jeu de LeHami, dessiné
 avec L_max = 1,4 m (contrôlé image par image contre le jeu).
 
-**Les deux chiffres.** 17 constats ; 6 points restent ouverts (détail à la fin).
+**Les deux chiffres.** 19 constats ; 2 points restent ouverts : la machine de J1 et la porte (détail à la fin).
 
 ## Mesure 1 : le coût voit-il bien l'état ?
 
@@ -101,6 +101,17 @@ B n'a pas été essayée. Calcul : `scripts/j0_probe.py` → `runs/j0_close/prob
 17. **À 81 images, le gramien de LeHami tombe sous celui de l'oracle** (0,47 sur le plan nul, 0,12 au hasard), quand
     celui de LeWM reste au-dessus (1,4 et 2,2). À long horizon, LeHami prédit moins d'effet des couples que la physique.
 
+### Les deux dernières vérifications (17/11, 14 h 33, règles écrites avant)
+
+18. **La vitesse de 0,5 rad/s se voit dans les images de J1.** Près du haut, la part de paires d'images successives
+    identiques au pixel près vaut 7,5 % sur le jeu de J0 et **0 %** sur celui de J1 (tige plus longue). Le constat 3
+    ne touche donc pas J1 au seuil de « tenu » ; à 0,25 rad/s, 35 % des paires restent identiques en J1.
+19. **Pourquoi les effets de LeHami pointent à l'envers sur le plan optimal.** Sous ce plan, l'angle que LeHami prédit
+    suit le vrai à moins de 0,15 rad pendant 34 images, puis rate la dernière montée : 1,02 rad prédit contre 2,9 vrai à
+    l'image 40, et à l'image 42 LeHami voit le pendule retombé en bas (−0,04 rad) quand il arrive en haut (3,04). Selon la règle, l'hypothèse de la demi-période est « soutenue » (écart de 3,08 rad, contre 0,46 pour
+    LeWM). Mais ce n'est pas une dérive lente : c'est la montée finale vers le haut que le modèle ne porte pas, là où
+    son erreur à un pas est dix fois plus grande (constat 5). Au plan d'analyse de J1.
+
 ## La question ouverte : allonger le déroulé supervisé (8 → 16 ou 32 pas) ?
 
 9. **À trancher par Captain.** Les deux modèles sont entraînés sur 8 pas de déroulé (vérifié par
@@ -163,5 +174,9 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
 4. **Allonger le déroulé supervisé** (constat 9) : **recommandation : non pour l'instant**, à revoir avec la sonde
    refaite.
 
-**Les deux chiffres.** 17 constats dans ce rapport ; 6 points restent ouverts : les constats 3, 9, 16 et 17, la porte, et
-le choix de la machine pour J1 (le constat 6 est fermé, le 7 est remplacé par le 16).
+**Fermeture des points ouverts (réponses de Captain, 17/11, 14 h 10).** Constat 3 : fermé par le constat 18. Constat 9
+(déroulé 8 → 16/32) : non pour J1, noté « à évaluer ». Constats 16, 17 et 19 : écrits au plan d'analyse de J1
+(`JOURNAL.md`, 17/11). Restent ouverts : **la machine de J1** (dossier « SLD · Où faire tourner J1 », essais proposés) et
+**la porte de J0**, qui en dépend.
+
+**Les deux chiffres.** 19 constats dans ce rapport ; 2 points restent ouverts : la machine de J1 et la porte.

@@ -117,3 +117,12 @@ def test_readable_both_ways():
     assert readable({"angle_rad": 0.05, "omega_rad_s": 0.3}, g)["readable"]
     assert not readable({"angle_rad": 0.12, "omega_rad_s": 0.3}, g)["readable"]
     assert not readable({"angle_rad": 0.05, "omega_rad_s": 0.3}, g + [{"model": {"trace": float("nan")}}])["readable"]
+
+
+# ---- check 4: identical successive frames near the top ----
+def test_identical_pairs_both_ways():
+    from least_action_wm.metrics.j0_close import identical_pair_share
+    assert identical_pair_share(0.0, n_phase=20, half_width=1e-3) == 1.0  # balanced at the top: no motion
+    assert identical_pair_share(3.0, n_phase=20) == 0.0      # 0.3 rad per frame: several pixels, never identical
+    with pytest.raises(AssertionError):                      # broken expectation: a still pendulum does change
+        assert identical_pair_share(0.0, n_phase=20, half_width=1e-3) < 1.0

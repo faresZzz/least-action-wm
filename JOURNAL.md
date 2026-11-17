@@ -763,3 +763,34 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   bonne sur les plans nul et au hasard jusqu'à H = 42 (cos 0,95 à 1,00) ; sur le plan optimal à H = 42, cos médian
   −0,95 (avant −0,66) ; gramien de LeHami à H = 81 sous l'oracle (0,47 plan nul). LeWM : cos 0,95 à 1,00 partout.
 - Cette sonde (procédure A) est l'instrument de J1, pour les trois modèles.
+
+## 2026-11-17 — fermer J0 : réponses de Captain (14 h 10) et deux dernières vérifications, règles écrites AVANT calcul
+
+- **Déroulé supervisé 8 → 16/32** : non pour J1 (réponse de Captain : « oui on peut faire ça » à la reco). Les réglages du
+  papier restent ; l'idée reste « à évaluer » si J1 montre un échec du gradient sur LeHami.
+- **Au plan d'analyse de J1** (Captain : « oui pour tout le reste ») : (a) fidélité de LeHami le long du plan optimal
+  (cos −0,95 en J0, une graine) remesurée sur 5 graines × 20 départs et lue à côté des succès du gradient ; (b) rapport
+  de trace du gramien à H = 81 (0,47 pour LeHami, 1,4 pour LeWM en J0) sur les mêmes graines.
+- **Vérification 4, la vitesse au pixel.** Pour le jeu de J0 (L = 1 m, L_max = 1,4) et celui de J1 (L = 1, L_max = 1) :
+  clips du mouvement libre qui passent par le haut, |ω| ∈ {0,25 ; 0,5 ; 1} rad/s, 200 phases d'arrivée régulières dans
+  |θ − π| < 0,1 rad ; on compte la part des paires d'images successives identiques au pixel près. **Lecture** : si plus
+  de 10 % des paires sont identiques à 0,5 rad/s sur le jeu de J1, c'est noté comme limite connue de J1 (le seuil de
+  « tenu » ne change pas : c'est celui de LeHami).
+- **Vérification 5, l'hypothèse de la demi-période.** Plan optimal à H = 42 (le même que la mesure 3), départ en bas,
+  sonde refaite (procédure A, rechargée à l'identique, graine 0). On lit l'angle prédit par chaque modèle à chaque
+  image et on le compare au vrai. **Lecture** : l'hypothèse est soutenue si l'écart d'angle de LeHami (ramené dans
+  (−π, π]) dépasse π/2 avant H alors que celui de LeWM reste sous π/4 ; sinon elle n'est pas soutenue et la cause du
+  cosinus −0,95 reste ouverte (au plan de J1). Descriptif, une graine.
+
+## 2026-11-17 — fermer J0 : résultats des deux dernières vérifications (14 h 33)
+
+- **Vitesse au pixel** (`runs/j0_close/finish.json`) : paires d'images identiques à 0,5 rad/s près du haut : 7,5 % sur
+  le jeu de J0, **0 % sur celui de J1** (sous le seuil de 10 %) ; à 0,25 rad/s : 55 % et 35 %. Pas de limite connue
+  à noter pour J1 au seuil de « tenu ».
+- **Demi-période** : selon la règle, **soutenue** (écart max de LeHami 3,08 rad, au-dessus de π/2 à l'image 40 sur 42 ;
+  LeWM 0,46 rad). Lecture honnête : LeHami suit la vraie trajectoire à moins de 0,15 rad pendant 34 images, puis rate
+  la dernière montée (angle prédit 1,02 rad contre 2,9 vrai à l'image 40 ; à l'image 42, −0,04 contre 3,04 : le modèle voit le pendule retomber) : ce n'est pas une dérive de phase lente,
+  c'est la montée finale vers le haut que son modèle ne porte pas. Cohérent avec son erreur à un pas dix fois plus
+  grande en haut. Au plan d'analyse de J1, avec la fidélité sur le plan optimal.
+- Sondes (procédure A) sauvegardées : `runs/j0_close/probe_a0q.pt`, `probe_b0s.pt` (mêmes erreurs qu'à 13 h 42 : refit
+  déterministe).

@@ -183,6 +183,28 @@ def devis_gpu():
     return json.dumps(out)
 
 
+@app.function(image=image, gpu=GPU, cpu=16.0, memory=65536, volumes={VOL: volume}, timeout=12 * 60,
+              single_use_containers=True)
+def bench_k_gpu(arm: str, ks: str, steps: int):
+    """Dossier « où tourner J1 » : k entraînements de `arm` côte à côte sur une carte (run/bench.py), 300 pas chacun,
+    k = 1, 2, 4, 6 ; vitesse de chacun, mémoire et occupation du GPU. 12 min au plus, pas de réessai. Seulement
+    avec le feu vert de Captain."""
+    import json
+    import shutil
+
+    from least_action_wm.run.bench import run_k
+
+    home = Path("/root/home")
+    (home / "datasets").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(Path(VOL) / "datasets" / DATASETS["J1"], home / "datasets" / DATASETS["J1"])
+    out = []
+    for k in ks.split(","):
+        out.append(run_k(home, arm, int(k), steps))
+        (Path(VOL) / "bench_k.json").write_text(json.dumps(out))  # survives a timeout, read back by the entrypoint
+        volume.commit()
+    return json.dumps(out)
+
+
 B3F_DIR = "lewm_ms_conv_weak_pendulum_J1_b3f_s0"  # its one-epoch point, brought back to runs/j0_devis/checkpoints
 
 
@@ -223,13 +245,29 @@ def _exists(path):
 
 @app.local_entrypoint()
 def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, smoke: bool = False,
-         gpu: bool = False, evaluate: bool = False, bench: bool = False, rollout: bool = False, devis: bool = False):
+         gpu: bool = False, evaluate: bool = False, bench: bool = False, rollout: bool = False, devis: bool = False,
+         bench_k: str = ""):
     from least_action_wm.run.train import RUNS, epochs_of_last_launch
 
     runs = [r for r in RUNS[stage] if (not arms or r.arm in arms.split(","))
             and (not seeds or str(r.seed) in seeds.split(","))]
     if evaluate and (stage != "J0" or arms or seeds or (smoke and not gpu)):
         raise SystemExit("--evaluate is the J0 gate: both J0 arms, on the GPU (with --smoke, add --gpu)")
+    if bench_k:  # e.g. --bench-k b3f:1,2,4,6
+        arm, ks = bench_k.split(":")
+        print(f"bench on GPU {GPU}: {ks} trainings of {arm} side by side, 300 steps each; 12 min at most")
+        if not go:
+            print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
+            return
+        upload(["J1"])
+        out = ROOT / "runs" / "j0_devis" / f"bench_k_{GPU}_{arm}.json"
+        try:
+            out.write_text(bench_k_gpu.remote(arm, ks, 300))
+        except Exception as e:  # noqa: BLE001 - keep the values of k already measured
+            print("bench_k_gpu failed:", repr(e)[:300])
+            out.write_bytes(b"".join(volume.read_file("/bench_k.json")))
+        print("written", out, "- now delete the Volume: .venv/bin/modal volume delete sld-train")
+        return
     if devis:
         if smoke or evaluate or bench or rollout or stage != "J0" or arms or seeds:
             raise SystemExit("--devis times b3f's epoch and the planners' primitives on SLD_GPU, alone")
