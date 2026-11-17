@@ -55,10 +55,14 @@ def companion(G_ctx, h, d):
 class Probe(nn.Module):
     """Full state -> (sin theta, cos theta, omega / omega0); 2 hidden layers of 128, tanh."""
 
-    def __init__(self, n_in):
+    def __init__(self, n_in, hidden=(128, 128)):
         super().__init__()
         self.norm = nn.BatchNorm1d(n_in, affine=False)  # frozen after fit (eval mode): a fixed standardisation
-        self.net = nn.Sequential(nn.Linear(n_in, 128), nn.Tanh(), nn.Linear(128, 128), nn.Tanh(), nn.Linear(128, 3))
+        layers, prev = [], n_in
+        for h in hidden:
+            layers += [nn.Linear(prev, h), nn.Tanh()]
+            prev = h
+        self.net = nn.Sequential(*layers, nn.Linear(prev, 3))
 
     def forward(self, x):
         return self.net(self.norm(x))
@@ -97,3 +101,31 @@ def fit_probe(X, theta, omega, steps=3000, lr=3e-3, seed=0, test_frac=0.2):
         err_th = torch.remainder(r[:, 0] - th + math.pi, 2 * math.pi) - math.pi
         report = {"angle_rad": float(err_th.abs().mean()), "omega_rad_s": float((r[:, 1] * W0 - om).abs().mean())}
     return probe, report
+
+
+def probe_errors(probe, X, theta, omega):
+    """Mean absolute angle error (rad, wrapped) and omega error (rad/s) of a fitted probe on (X, theta, omega)."""
+    with torch.no_grad():
+        r = probe.read(X)
+        th, om = torch.as_tensor(theta, dtype=r.dtype), torch.as_tensor(omega, dtype=r.dtype)
+        err_th = torch.remainder(r[:, 0] - th + math.pi, 2 * math.pi) - math.pi
+        return {"angle_rad": float(err_th.abs().mean()), "omega_rad_s": float((r[:, 1] * W0 - om).abs().mean())}
+
+
+def fit_probe_held_out(X, theta, omega, X_val, theta_val, omega_val, hidden=(128, 128), steps=10000, lr=3e-3, seed=0):
+    """Probe rule of 17/11 (redone): full-batch Adam, cosine decay of the step to 0, error on held-out EPISODES."""
+    torch.manual_seed(seed)
+    probe = Probe(X.shape[1], hidden)
+    Y = probe_targets(torch.as_tensor(theta), torch.as_tensor(omega))
+    opt = torch.optim.Adam(probe.parameters(), lr=lr)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=0.0)
+    probe.train()
+    for _ in range(steps):
+        opt.zero_grad()
+        nn.functional.mse_loss(probe(X), Y).backward()
+        opt.step()
+        sched.step()
+    probe.eval()
+    for p in probe.parameters():
+        p.requires_grad_(False)
+    return probe, {"train": probe_errors(probe, X, theta, omega), "val": probe_errors(probe, X_val, theta_val, omega_val)}

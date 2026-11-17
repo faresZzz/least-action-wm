@@ -754,3 +754,12 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   chiffres ; on ne cherche pas d'autre réglage sans le dire.
 - **Ensuite** : la mesure 3 (gramien, fidélité) et l'erreur physique à un pas de la mesure 2 sont recalculées avec la
   sonde retenue, à côté des anciens chiffres ; le verdict de la mesure 2 (erreur latente) ne dépend pas de la sonde.
+
+## 2026-11-17 — sonde refaite : résultat (13 h 42)
+
+- Architecture A lisible pour les deux modèles (B pas essayée) : a0q angle 0,025 rad, ω 0,33 rad/s ; b0s 0,012 rad,
+  0,20 rad/s, sur les 135 épisodes de validation. ≈ 5,5 min d'entraînement par sonde sur le Mac.
+- Mesure 3 refaite (`runs/j0_close/probe.json`, `reports/j0_cloture.md` constats 15 à 17) : la fidélité de LeHami est
+  bonne sur les plans nul et au hasard jusqu'à H = 42 (cos 0,95 à 1,00) ; sur le plan optimal à H = 42, cos médian
+  −0,95 (avant −0,66) ; gramien de LeHami à H = 81 sous l'oracle (0,47 plan nul). LeWM : cos 0,95 à 1,00 partout.
+- Cette sonde (procédure A) est l'instrument de J1, pour les trois modèles.

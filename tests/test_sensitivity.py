@@ -118,3 +118,34 @@ def test_logdet_of_known_maps():
     assert abs(logdet_per_dim(rot)) < 1e-12
     assert abs(logdet_per_dim(A) - math.log(0.97)) < 1e-12
     assert abs(logdet_per_dim(A.T @ A) - 2 * math.log(0.97)) < 1e-12
+
+
+# ---- the probe redone (17/11): error measured on held-out episodes ----
+def episodes_of(n_ep=40, per=60, seed=3):
+    """States of a slowly varying 2-state system, one random energy per episode: instants of an episode are close."""
+    g = torch.Generator().manual_seed(seed)
+    amp = torch.rand(n_ep, generator=g, dtype=torch.float64) * 1.2 + 0.1
+    ph = torch.rand(n_ep, per, generator=g, dtype=torch.float64).cumsum(1) * 0.05
+    x = torch.stack([amp[:, None] * torch.sin(ph), amp[:, None] * torch.cos(ph)], -1)
+    return x.reshape(-1, 2), torch.arange(n_ep).repeat_interleave(per)
+
+
+def check_held_out_probe(omega_units=W0, steps=1500):
+    from least_action_wm.metrics.sensitivity import fit_probe_held_out
+    x, ep = episodes_of()
+    tr, va = ep < 30, ep >= 30
+    probe, rep = fit_probe_held_out(embed(x[tr]), x[tr, 0], x[tr, 1] * omega_units, embed(x[va]), x[va, 0],
+                                    x[va, 1] * W0, steps=steps)
+    assert rep["val"]["angle_rad"] < 0.1 and rep["val"]["omega_rad_s"] < 0.5, rep
+
+
+def test_held_out_probe_reads_unseen_episodes():
+    check_held_out_probe()
+    with pytest.raises(AssertionError):  # broken: trained on omega in the wrong units, caught on the held-out episodes
+        check_held_out_probe(omega_units=1.0)
+
+
+def test_probe_architectures():
+    from least_action_wm.metrics.sensitivity import Probe
+    assert [m.out_features for m in Probe(64).net if hasattr(m, "out_features")] == [128, 128, 3]
+    assert [m.out_features for m in Probe(64, (256, 256, 256)).net if hasattr(m, "out_features")] == [256, 256, 256, 3]

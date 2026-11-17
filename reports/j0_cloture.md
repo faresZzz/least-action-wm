@@ -6,7 +6,7 @@ Calculs : `scripts/j0_close.py` (Mac, processeur, ≈ 4 min) → `runs/j0_close/
 `tests/test_dynamics.py`). Points de J0 : best.ckpt de a0q (LeHami) et b0s (LeWM), graine 0. Jeu de LeHami, dessiné
 avec L_max = 1,4 m (contrôlé image par image contre le jeu).
 
-**Les deux chiffres.** 14 constats ; 6 points restent ouverts (détail à la fin).
+**Les deux chiffres.** 17 constats ; 6 points restent ouverts (détail à la fin).
 
 ## Mesure 1 : le coût voit-il bien l'état ?
 
@@ -48,7 +48,7 @@ les plus rapides (|ω| ≥ 5 rad/s) sur celle des plus lents (|ω| < 1), interva
    elle se rejoue en J3, sur des systèmes non séparables.
 5. **Par angle, LeHami se trompe surtout en haut.** Son erreur latente médiane vaut 0,08 en bas et 0,82 en haut (× 10) ;
    celle de LeWM varie peu (0,0035 à 0,0086, × 2,5). Lue par la sonde, l'erreur de vitesse d'un pas de LeHami vaut
-   0,37 rad/s en bas et 1,58 rad/s en haut. C'est la région du but. Descriptif, la règle ne décide rien ici ; c'est à
+   0,25 rad/s en bas et 0,85 rad/s en haut avec la sonde refaite (0,37 et 1,58 avec l'ancienne). C'est la région du but. Descriptif, la règle ne décide rien ici ; c'est à
    garder en tête pour lire J1 (et cela pèse dans la question du déroulé supervisé plus long, plus bas).
 
 ## Mesure 3 : gramien et fidélité des sensibilités sur les vrais modèles
@@ -61,11 +61,11 @@ optimal (H = 42). Essai de l'instrument, pas un résultat de J1.
 | a0q | 0,061 | **0,66** | **non** (ω > 0,5) | 1,7 · 2,9 · 5,2 · 3,0 | **−0,66** |
 | b0s | 0,014 | 0,28 | oui | 0,74 · 1,1 · 1,3 · 1,6 | 1,00 |
 
-6. **L'instrument n'est pas lisible pour LeHami, ouvert.** Sa sonde non linéaire lit ω à 0,66 rad/s près en moyenne,
+6. **L'instrument n'était pas lisible pour LeHami : fermé le 17/11 à 13 h 42 (sonde refaite, plus bas).** Sa sonde non linéaire lit ω à 0,66 rad/s près en moyenne,
    au-dessus du seuil de 0,5 de la règle : elle ne peut pas dire si le pendule est dans la boîte de succès. Selon la
    règle, la sonde revient au journal avant J1 (piste : plus d'instants que 2 000, entraînement plus long ; à décider
    et à tester avant J1, pas ici). Les chiffres de LeHami de ce tableau se lisent avec cette réserve.
-7. **Un signal à surveiller en J1, ouvert.** Le long du plan optimal (H = 42), les sensibilités de LeHami pointent dans
+7. **Un signal à surveiller en J1 (remplacé par le constat 16, avec la sonde refaite).** Le long du plan optimal (H = 42), les sensibilités de LeHami pointent dans
    le mauvais sens (cosinus médian −0,66 ; rapport des normes 0,42) ; celles de LeWM sont justes (1,00 ; 1,02). Sur le
    plan nul, LeHami reste juste pour les couples récents (cosinus 0,98 à H = 42) et se dégrade pour les plus vieux. Si
    cela tient avec une sonde lisible, un planificateur à gradient sur LeHami suivrait de mauvaises pentes pendant le
@@ -75,6 +75,31 @@ optimal (H = 42). Essai de l'instrument, pas un résultat de J1.
    au hasard, ce n'est pas le cas à H = 21 et 42 (les vieux couples sont même mieux rendus). LeWM : 0,96 à 1,00 presque
    partout, sauf les vieux couples du plan au hasard à H = 81 (0,56). Le gramien de LeWM suit l'oracle (rapport de
    trace 0,7 à 2,0) ; celui de LeHami s'en écarte plus (0,18 à 5,2).
+
+### Avec la sonde refaite (17/11, 13 h 42)
+
+Règle écrite et commitée avant le calcul (`JOURNAL.md`, « sonde non linéaire refaite », commit f6a07e6) : même procédure
+pour les deux modèles, 250 épisodes d'entraînement (≈ 19 000 instants), erreur mesurée sur les 135 épisodes de
+validation, jamais vus. Architecture A (celle de la tâche 7, entraînée plus longtemps) : lisible pour les deux, donc
+B n'a pas été essayée. Calcul : `scripts/j0_probe.py` → `runs/j0_close/probe.json`.
+
+| | sonde : angle (rad) | sonde : ω (rad/s) | lisible ? | trace modèle / oracle (plan nul, H = 9 → 81) | cos médian, plan optimal H = 42 |
+| --- | --- | --- | --- | --- | --- |
+| a0q | 0,025 | **0,33** (avant : 0,66) | **oui** | 1,2 · 1,2 · 1,3 · 0,47 | **−0,95** (avant : −0,66) |
+| b0s | 0,012 | 0,20 (avant : 0,28) | oui | 0,84 · 1,1 · 1,2 · 1,4 | 1,00 |
+
+15. **Une bonne part de la mauvaise fidélité de LeHami venait de la sonde.** Avec la sonde lisible, ses sensibilités
+    sont justes sur le plan nul et le plan au hasard jusqu'à H = 42 (cosinus médian 0,95 à 1,00 ; avant : 0,47 à 0,98).
+    Le constat 8 se refait ainsi : couples récents contre plus vieux que 8 images, 1,00 contre 0,99 (H = 21), 0,99
+    contre 0,97 (H = 42), 0,98 contre 0,87 (H = 81), sur le plan nul. L'attendu se vérifie encore, mais faiblement.
+16. **Le signal du plan optimal tient, et se renforce : ouvert.** Le long du plan optimal de la vraie physique
+    (H = 42), les effets que LeHami prédit pour les vieux couples pointent à l'opposé des vrais (cosinus médian −0,95 ;
+    couples récents 0,05 ; rapport des normes 0,58). Ceux de LeWM sont justes (1,00). C'est la phase du pompage, celle
+    qui compte pour lever le pendule. Hypothèse non vérifiée : sous ce plan, l'oscillation prédite par LeHami se décale
+    d'une demi-période par rapport à la vraie, ce qui retourne le signe de l'effet d'une vieille poussée. Une graine,
+    un plan : à remesurer en J1 sur ses 5 graines et ses 20 départs, et à lire à côté des succès du gradient.
+17. **À 81 images, le gramien de LeHami tombe sous celui de l'oracle** (0,47 sur le plan nul, 0,12 au hasard), quand
+    celui de LeWM reste au-dessus (1,4 et 2,2). À long horizon, LeHami prédit moins d'effet des couples que la physique.
 
 ## La question ouverte : allonger le déroulé supervisé (8 → 16 ou 32 pas) ?
 
@@ -132,12 +157,11 @@ Calcul : `scripts/j0_devis.py` → `runs/j0_devis/devis.json`. Prix : 2,27 $/h (
    (c) sur Modal en réduisant J1 : le CEM de référence de LeHami en moins (≈ −24 $), b3f à 3 graines au lieu de 5
    (≈ −11 $ d'entraînement) ; il resterait environ 61 à 77 $, encore au-dessus du plafond. **Recommandation : (a)**, parce que c'est la seule qui garde
    J1 entier sous le plafond, à condition que le chronométrage le confirme ; (c) en repli.
-2. **La sonde de LeHami** (constat 6) : à refaire avant J1 (plus d'instants, entraînement plus long), règle écrite
-   avant. **Recommandation : oui**, c'est une correction technique de l'instrument, sur le Mac.
+2. **La sonde de LeHami** (constat 6) : **fait le 17/11** sur ta demande (constats 15 à 17).
 3. **Le seuil de vitesse au pixel près** (constat 3) : mesurer sur le jeu de J1 si une vitesse de 0,5 rad/s se voit
    dans les images, avant l'évaluation, sans changer le seuil. **Recommandation : oui**, sur le Mac.
 4. **Allonger le déroulé supervisé** (constat 9) : **recommandation : non pour l'instant**, à revoir avec la sonde
    refaite.
 
-**Les deux chiffres.** 14 constats dans ce rapport ; 6 points restent ouverts : les constats 3, 6, 7 et 9, la porte, et
-le choix de la machine pour J1.
+**Les deux chiffres.** 17 constats dans ce rapport ; 6 points restent ouverts : les constats 3, 9, 16 et 17, la porte, et
+le choix de la machine pour J1 (le constat 6 est fermé, le 7 est remplacé par le 16).

@@ -681,7 +681,7 @@
     <p class="hint">Erreur à un pas, médiane, à l’échelle du coût de chaque modèle, divisée par celle des instants les plus calmes du même modèle (échelle logarithmique) : ce qui compte est la forme de la courbe, pas sa hauteur absolue. En haut, selon la vitesse ; en bas, selon l’angle, de −180° (en haut, d’un côté) à 180° (en haut, de l’autre), en passant par le bas (0°).</p>
   </figure>
   <div class="prose">
-    <p><b>Le gramien et la fidélité tournent sur les vrais modèles, lisibles pour LeWM seulement.</b> Pour LeWM, le gramien suit celui de la vraie physique (rapport de 0,7 à 2) et les effets prédits des couples ont la bonne direction presque partout (cosinus de 0,93 à 1, sauf les vieux couples d’un plan au hasard à 81 images). Pour LeHami, la sonde qui lit l’état se trompe en moyenne de 0,66 rad/s sur la vitesse, au-dessus du seuil de 0,5 que la règle demandait : l’instrument n’est pas encore lisible pour lui, et la sonde est en cours de réfection (règle écrite le 17/11 avant le calcul, même procédure pour les deux modèles). Avec cette réserve, un signal est à surveiller : le long du plan optimal, les effets prédits par LeHami pointent dans le mauvais sens (cosinus −0,66), ceux de LeWM sont justes.</p>
+    <p><b>Le gramien et la fidélité tournent sur les vrais modèles.</b> La première sonde, qui lit l’angle et la vitesse dans l’état latent, lisait mal la vitesse de LeHami (0,66 rad/s d’erreur, au-dessus du seuil de 0,5 de la règle). Refaite pour les deux modèles selon une règle écrite d’avance, elle la lit à 0,33 rad/s près sur des épisodes jamais vus. Avec elle, une bonne part du problème disparaît : jusqu’à 42 images, les effets que LeHami prédit pour ses couples ont la bonne direction (cosinus de 0,95 à 1), comme ceux de LeWM. Mais un signal tient, et se renforce : le long du plan optimal, celui qui pompe, les effets que LeHami prédit pour les vieux couples pointent à l’opposé des vrais (cosinus −0,95), quand ceux de LeWM sont justes (1,00). Et à 81 images, son gramien tombe sous celui de la physique (0,47), quand celui de LeWM reste au-dessus. Une graine et un plan : c’est à remesurer en J1, à côté des succès du gradient.</p>
   </div>
   <div class="box piege">
     <p class="label">Le devis : la porte reste ouverte</p>
@@ -759,7 +759,7 @@
       <li>16 novembre 2026, fin d’après-midi : essai réussi sur une carte L4, effort de GRASP corrigé (réglage refait), cases qui décident de la porte de J0 fixées.</li>
       <li>16 novembre 2026, soir : J0 entraîné sur deux cartes L40S ; tables retrouvées (12 cases décisives sur 12).</li>
       <li>17 novembre 2026 : analyse de J0, deux cartes (les 24 cases, les 50 épisodes) ; mesures du déroulé perdues sur Modal, outil corrigé ; relecture indépendante ; déroulé remesuré sur L40S (moins de 1 $), sorties toutes rapatriées ; la porte attend le devis.</li>
-      <li>17 novembre 2026, clôture de J0 : coût, géométrie, gramien et fidélité mesurés sur les deux modèles (règles écrites avant le calcul), figure de l’erreur à un pas ; devis de J1 chiffré sur L40S (deux essais, environ 0,34 $) : 96 à 115 $ sur Modal, au-dessus du plafond, la porte reste ouverte.</li>
+      <li>17 novembre 2026, clôture de J0 : coût, géométrie, gramien et fidélité mesurés sur les deux modèles (règles écrites avant le calcul), figure de l’erreur à un pas, sonde de LeHami refaite (lisible) ; devis de J1 chiffré sur L40S (deux essais, environ 0,34 $) : 96 à 115 $ sur Modal, au-dessus du plafond, la porte reste ouverte.</li>
     </ul>
   </div>
 </section>
