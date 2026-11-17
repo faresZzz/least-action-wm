@@ -734,3 +734,23 @@ dessine comme ce jeu, contrôlé image par image), découpage du papier (`split_
 - **Lecture de la règle** : le devis de J1 dépasse les crédits restants (≈ 18,8 $) et le plafond (20 $) ; l'ordre de
   sacrifice ne suffit pas (il protège J1). La seconde condition de la porte de J0 n'est pas remplie ; la porte reste
   ouverte, la décision (machine de J1, réductions) est à Captain.
+
+## 2026-11-17 — sonde non linéaire refaite : règle écrite AVANT tout calcul (Captain, 13 h 24 : « refait la sonde correctement »)
+
+Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s près, seuil 0,5). La sonde sert au gramien,
+à la fidélité et à l'erreur physique à un pas, jamais à planifier ni à juger le succès.
+
+- **Même procédure pour tous les modèles** (a0q et b0s maintenant, b0s, b3f et a0q en J1) : on ne règle pas la sonde
+  d'un seul modèle, sinon la comparaison des jumeaux n'est plus égale.
+- **Données.** Apprentissage : tous les instants utilisables de 250 épisodes d'entraînement du découpage (graine 0,
+  ≈ 19 000 instants). Mesure de l'erreur : tous les instants des 135 épisodes de **validation** du découpage, des épisodes
+  jamais vus (l'ancienne sonde mesurait sur 20 % d'instants tirés au hasard, voisins d'instants d'apprentissage).
+- **Entraînement.** Mêmes sorties (sin θ, cos θ, ω/ω₀), même perte, Adam, pas 3·10⁻³ décroissant en cosinus jusqu'à 0,
+  10 000 pas sur le lot entier, graine 0. Deux architectures, essayées dans cet ordre et arrêtées à la première lisible
+  pour les deux modèles : **A** = 2 couches cachées de 128 (tanh), l'architecture de la tâche 7 ; **B** = 3 couches de
+  256 (tanh). Tanh gardé : la sonde doit rester lisse, le gramien la dérive.
+- **Lisibilité** (règle du 17/11, inchangée) : angle < 0,1 rad et ω < 0,5 rad/s en erreur absolue moyenne, sur la
+  validation, pour chaque modèle. Si ni A ni B ne passe pour un modèle, l'instrument revient à Captain avec les
+  chiffres ; on ne cherche pas d'autre réglage sans le dire.
+- **Ensuite** : la mesure 3 (gramien, fidélité) et l'erreur physique à un pas de la mesure 2 sont recalculées avec la
+  sonde retenue, à côté des anciens chiffres ; le verdict de la mesure 2 (erreur latente) ne dépend pas de la sonde.
