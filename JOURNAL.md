@@ -955,3 +955,32 @@ Règles de lecture :
   convolutions cuDNN est le suspect, non démontré.) Règle 3 : aucune case de CEM LeHami ne manque.
 - Devis J1 : entraînements 5070 Ti ≈ 2–3 $ (≈ 10 h) ; évaluation 5090 13–17 h ≈ 7–11 $, ou 5070 Ti 28–36 h ≈ 6–10 $.
   **J1 ≈ 8 à 14 $.** L'évaluation de J1 elle-même n'existe pas encore pour Vast (à écrire).
+
+## 2026-11-18 — J1 sur plusieurs cartes : règles de coupure et de garde écrites AVANT tout lancement
+
+Accord de Captain (11 h 51) : entraînements sur 3 cartes 5070 Ti (5 runs chacune), évaluation sur 4 cartes 5090,
+**budget de J1 : 15 $** (crédit Vast 25 $). Le lancement et la veille se font dans un fil dédié.
+Coupures automatiques (calculées sur le Mac à chaque passe, exécutées par un fichier KILL_<run> sur la carte) :
+- R1 (coupe) : perte de validation non finie, ou > 20 × la meilleure après 3 époques (règle du 17/11, confirmée).
+- R2 (coupe) : run aberrant parmi les graines du même bras : sur ses 3 dernières époques (toutes ≥ 5), au moins 3 autres
+  graines ont atteint l'époque et sa perte de validation y dépasse 3 × leur médiane.
+- R3 (alerte seulement, jamais de coupure) : meilleure perte de validation inchangée depuis 10 époques. Les 35 époques
+  de LeHami restent la règle : on ne coupe pas un run lent, on le signale.
+- Une graine coupée n'est pas remplacée automatiquement : les 5 graines de J1 sont protégées par le protocole, la
+  relance (même graine ou diagnostic) revient à Captain.
+- Pas de comparaison à la courbe de J0 : J0 apprenait un autre jeu (balancier de LeHami), ses pertes ne se comparent
+  pas à celles du pendule faible. La référence est la médiane des autres graines du même bras.
+Gardes : carte sans progrès de journal depuis 20 min → alerte ; dépense estimée (prix × heures de chaque instance)
+≥ budget de la phase → STOP_ALL sur toutes les cartes (les résultats déjà faits sont rapatriés). Budgets de phase :
+entraînements 5 $, évaluation 10 $.
+Évaluation (`run/eval_j1.py`) : 480 conditions (3 bras × 5 graines × GD, CEM au même budget, CEM de LeHami, GRASP ×
+H 9/21/42/81 × λ 0/0,1) + 120 de niveaux de budget (¼ et 4, GD et CEM, H 42 et 81, **λ = 0,1 seul** : trou du
+protocole, les réglages ont été gelés à λ = 0,1 ; question posée à Captain). σ de chaque modèle : 2 000 instants
+d'entraînement (règle de la tâche 7, jeu J1). Une graine de planificateur (0). Planchers et oracle : sur le Mac.
+Contrôle : la boucle, appliquée à l'oracle, refait `closed_loop.run` à l'identique (GD, CEM, GRASP).
+- **Décision de Captain (18/11, 13 h 55)** : niveaux de budget ¼ et 4 évalués à λ = 0,1 seul (120 conditions), selon la
+  recommandation. Le trou est fermé.
+- Essai à blanc (18/11) : entraînements sur 2 cartes (0,07 $) ; trois défauts corrigés : la validation de contrôle
+  (modèle non entraîné, perte la plus basse) servait de référence à R1 → retirée partout (`trained_val_losses`) ;
+  instance autodétruite comptée en échec ; deux cartes sur la même offre. Évaluation sur 5090 : le jeu de données
+  n'était pas au bon endroit (déplacé par vast_boot.sh) → corrigé, l'alerte « traceback » du tableau l'a vu en 2 min.

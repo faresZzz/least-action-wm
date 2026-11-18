@@ -66,25 +66,38 @@ def create_body(job, disk, label, hard, ssh_pub="", extra_env=None):
                     "SLD_SSH_PUB": ssh_pub, **(extra_env or {})}}
 
 
-def check(key, ignore=()):
+def unrelated(rows, ignore=(), fleet="", own_label=""):
+    prefix = f"sld-fleet-{fleet}-" if fleet else ""
+    return [r for r in rows if r.get("id") not in set(ignore)
+            and (not prefix or not str(r.get("label", "")).startswith(prefix) or r.get("label") == own_label)]
+
+
+def check(key, ignore=(), fleet=""):
     """Instances still alive, except `ignore` (another thread's running job, named on the command line)."""
-    left = [r for r in v.instances_left(v.list_instances(key)) if r.get("id") not in set(ignore)]
+    left = unrelated(v.instances_left(v.list_instances(key)), ignore, fleet)
     print("Instances restantes :", [(r.get("id"), r.get("actual_status")) for r in left], flush=True)
     return 1 if left else 0
 
 
 def launch(a, offers, job):
     key = v.read_key()
-    if check(key, getattr(a, "ignore_instance", ())):
+    fleet = getattr(a, "fleet", "")
+    blocked = (check(key, getattr(a, "ignore_instance", ()), fleet) if fleet
+               else check(key, getattr(a, "ignore_instance", ())))
+    if blocked:
         raise RuntimeError("Une instance existe déjà : la traiter avant go")
     ssh_key = Path(a.ssh_key).expanduser()
     public_key = Path(str(ssh_key) + ".pub")
     if not ssh_key.is_file() or not public_key.is_file():
         raise RuntimeError("La clé SSH et son fichier .pub doivent exister avant go")
     stamp = time.strftime("%Y%m%d_%H%M%S")
-    label = f"sld-{stamp}-{time.time_ns()}"
-    out = OUT / stamp
+    ns = time.time_ns()
+    label = f"sld-fleet-{fleet}-{stamp}-{ns}" if fleet else f"sld-{stamp}-{ns}"
+    out = OUT / (f"{stamp}_{ns}" if fleet else stamp)
     out.mkdir(parents=True, exist_ok=False)
+
+    if fleet:
+        (out / "live" / "logs").mkdir(parents=True)
 
     def log(message):
         line = f"{time.strftime('%Y-%m-%d %H:%M:%S %z')} {message}"
@@ -97,7 +110,11 @@ def launch(a, offers, job):
     else:  # the planners' timings need the J0 points inside the bundle
         from least_action_wm.run.devis_k import bundle_files
         dest = out / "sld_bundle.tar.gz"
-        bundle = make_bundle(dest, bundle_files(ROOT)) if job.get("devis") else make_bundle(dest)
+        extra = dict(bundle_files(ROOT)) if job.get("devis") else {}
+        if job.get("eval"):
+            from least_action_wm.run.eval_j1 import bundle_files as eval_files
+            extra.update(eval_files(Path(a.eval_ckpts).expanduser(), job["eval"]["models"].split(",")))
+        bundle = make_bundle(dest, extra) if extra else make_bundle(dest)
     # One hour total margin: up to 20min startup/SSH, 30min FETCHED, 10min delivery.
     hard = int((a.hours + 1) * 3600)
     ssh_pub = public_key.read_text().strip()
@@ -138,8 +155,8 @@ def launch(a, offers, job):
                 break
             except (RuntimeError, KeyError, ValueError, TypeError) as creation_error:
                 # A failed HTTP request can have created an instance: reconcile before any retry.
-                rows = [r for r in v.instances_left(v.list_instances(key))
-                        if r.get("id") not in set(getattr(a, "ignore_instance", ()))]
+                rows = unrelated(v.instances_left(v.list_instances(key)),
+                                 getattr(a, "ignore_instance", ()), fleet, label)
                 mine = [r for r in rows if r.get("label") == label]
                 if len(mine) == 1:
                     instance_id = mine[0]["id"]
@@ -181,6 +198,8 @@ def launch(a, offers, job):
                     ready = subprocess.run([*attempt, "mkdir -p /workspace/app"], capture_output=True, timeout=40)
                     if ready.returncode == 0:
                         target, ssh, scp = f"root@{host}", attempt, ["scp", *common, "-P", str(port)]
+                        if fleet:
+                            (out / "live" / "ssh.json").write_text(json.dumps({"target": target, "port": port}))
                         log(f"SSH prêt via {host}:{port} ({(now - started) / 60:.1f} min après la création)")
                         break
                     err = ready.stderr.decode(errors="replace").strip().splitlines()
@@ -206,6 +225,19 @@ def launch(a, offers, job):
         deadline = started + hard - 1800
         while time.monotonic() < deadline:
             info = listing("waiting_for_done")
+            if fleet and info is not None:
+                metadata = {k: info.get(k) for k in ("id", "dph_total", "start_date", "gpu_name")}
+                metadata.update(ssh=[target.split("@", 1)[1], int(ssh[-2])], updated=time.time())
+                dest = out / "live" / "instance.json"
+                dest.with_suffix(".part").write_text(json.dumps(metadata))
+                dest.with_suffix(".part").replace(dest)
+                try:
+                    copied = subprocess.run([*scp, "-r", target + ":/workspace/home/logs/.",
+                                             str(out / "live" / "logs")], timeout=40, capture_output=True)
+                    if copied.returncode:
+                        log("Copie des logs live échouée")
+                except (subprocess.SubprocessError, OSError):
+                    log("Copie des logs live échouée")
             if info is None or info.get("actual_status") == "stopped":
                 break
             try:
@@ -247,7 +279,13 @@ def launch(a, offers, job):
                         raise RuntimeError("Arrêt non confirmé : exécuter check")
                     log("Instance arrêtée, disque conservé pour récupération (stockage encore facturé)")
         finally:
-            status = check(key, getattr(a, "ignore_instance", ()))
+            if fleet:
+                try:
+                    status = int(instance_id is not None and listing("final_check") is not None)
+                except RuntimeError as gone:  # 18/11: the instance destroyed itself after FETCHED -> 404
+                    status = 0 if "no_such_instance" in str(gone) else 1
+            else:
+                status = check(key, getattr(a, "ignore_instance", ()))
     if status or not fetched:
         raise RuntimeError("Fin incomplète : voir launcher.log et check")
 
@@ -256,11 +294,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cmd", choices=["offers", "check", "plan", "go"])
     parser.add_argument("--stage", default="J1")
+    parser.add_argument("--fleet", default="")
     parser.add_argument("--runs", default="")
     parser.add_argument("--bench", default="")
     parser.add_argument("--ignore-instance", type=int, nargs="*", default=[],
                         help="instances d'un autre travail en cours, à ne pas compter (ex. CTE M2)")
     parser.add_argument("--skip-offer", type=int, nargs="*", default=[], help="offres à écarter (hôte déjà en échec)")
+    parser.add_argument("--eval-models", default="", help="J1 evaluation: arm:seed,... (run/eval_j1.py)")
+    parser.add_argument("--eval-ckpts", default="", help="local folder of <arm>_s<seed>/{best.ckpt,config.yaml}")
+    parser.add_argument("--eval-levels-lam", default="0.1")
+    parser.add_argument("--eval-only", default="", help="condition names, comma separated (trial)")
     parser.add_argument("--devis", default="", help="ks:reps, e.g. 1,4:2 (planners' timings, run/devis_k.py)")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--hours", type=float, default=2)
@@ -291,6 +334,10 @@ def main():
     if a.bench:
         arm, ks, steps = a.bench.split(":")
         job["bench"] = {"arm": arm, "ks": [int(k) for k in ks.split(",")], "steps": int(steps)}
+    if a.eval_models:
+        if not a.eval_ckpts:
+            parser.error("--eval-models nécessite --eval-ckpts")
+        job["eval"] = {"models": a.eval_models, "levels_lam": a.eval_levels_lam, "only": a.eval_only}
     if a.devis:
         ks, reps = a.devis.split(":")
         job["devis"] = {"ks": [int(k) for k in ks.split(",")], "reps": int(reps)}
@@ -303,8 +350,8 @@ def main():
         # Validate stage/run syntax before any rental.
         from least_action_wm.run.pod_job import Job
         Job(**job).to_runs()
-        if a.cmd == "go" and not (job["runs"] or a.bench or a.devis):
-            parser.error("go nécessite --runs, --bench ou --devis")
+        if a.cmd == "go" and not (job["runs"] or a.bench or a.devis or a.eval_models):
+            parser.error("go nécessite --runs, --bench, --devis ou --eval-models")
     names = [name.strip() for group in a.gpu for name in group.split(",") if name.strip()]
     query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=None if a.cpu_only else names,
                            min_cpu_ghz=a.min_cpu_ghz)

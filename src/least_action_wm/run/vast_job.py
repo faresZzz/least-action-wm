@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -34,6 +36,34 @@ def end_instance(action):
         return False
 
 
+def eval_command(job, home: Path) -> list[str]:
+    e = job.eval
+    cmd = [sys.executable, "-m", "least_action_wm.run.eval_j1", "--ckpts", str(ROOT / "eval_ckpts"),
+           "--out", str(home / "eval_j1"), "--models", e["models"], "--data", str(home / "datasets" / "weak_pendulum.h5"),  # moved there by vast_boot.sh
+           "--split", str(ROOT / "configs" / "split_weak_pendulum_episode_srnn_K80_val.15_seed42.json"),
+           "--levels-lam", str(e.get("levels_lam", "0.1"))]
+    return cmd + (["--only", e["only"]] if e.get("only") else [])
+
+
+def run_eval(job, home: Path, started: float, verdicts: dict, poll=10.0) -> str:
+    """J1's evaluation in a child process, its output in logs/eval.log (copied live to the Mac); STOP_ALL or the
+    deadline end it (conditions already written stay: eval_j1 skips them on a restart)."""
+    (home / "eval_j1").mkdir(exist_ok=True)
+    with (home / "logs" / "eval.log").open("a") as log:
+        proc = subprocess.Popen(eval_command(job, home), cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        while proc.poll() is None:
+            if (home / "STOP_ALL").exists() or expired(started, time.time(), job.hours):
+                verdicts["_eval"] = "STOP_ALL" if (home / "STOP_ALL").exists() else f"deadline of {job.hours} h"
+                proc.terminate()
+                try:
+                    proc.wait(60)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                break
+            time.sleep(poll)
+    return f"returncode {proc.wait()}"
+
+
 def main():
     job = Job.from_env()
     home, started = Path(job.home), time.time()
@@ -46,6 +76,9 @@ def main():
 
     def one(run: Run):
         try:
+            if (home / "STOP_ALL").exists() or (home / f"KILL_{run.key}").exists():
+                results[run.key] = "FAILED: killed by the Mac"
+                return
             results[run.key] = str(train(run, home, device="gpu", extra=job.extra))
         except Exception as exc:
             results[run.key] = f"FAILED: {type(exc).__name__}: {str(exc)[:200]}"
@@ -61,7 +94,9 @@ def main():
             res = devis_k.run_k(ROOT / "devis_ckpts", home / "devis", [int(k) for k in job.devis["ks"]],
                                 int(job.devis.get("reps", 2)))
             (home / "devis_k.json").write_text(json.dumps(res, indent=1))
-        if not (job.bench or job.devis):
+        if job.eval:
+            results["eval"] = run_eval(job, home, started, verdicts)
+        if not (job.bench or job.devis or job.eval):
             with ThreadPoolExecutor(max_workers=max(1, job.k)) as pool:
                 list(pool.map(one, job.to_runs()))
     except Exception as exc:

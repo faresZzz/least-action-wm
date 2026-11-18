@@ -40,6 +40,12 @@ def val_losses(log_text: str) -> list[float]:
     return out
 
 
+def trained_val_losses(log_text: str) -> list[float]:
+    """Validation losses of the trained epochs: the first table of a launch is Lightning's sanity check on the
+    untrained model (18/11: its loss is the lowest of the run, collapsed latents at init), never a baseline."""
+    return val_losses(log_text)[1:]
+
+
 def diverged(losses: list[float], *, warmup: int = 3, factor: float = 20.0) -> str | None:
     """Why a run should be cut now, or None. Cut when a loss is not a finite number, or when, once `warmup` epochs
     are past, the latest validation loss is more than `factor` times the best one seen so far (a blow-up, not the
@@ -78,6 +84,7 @@ class Job:
     send_wait_min: float = 30.0
     bench: dict | None = None  # {"arm": "b3f", "ks": [1, 2, 4], "steps": 200}: measure speed and GPU use, train nothing
     devis: dict | None = None  # {"ks": [1, 4], "reps": 2}: planners' timings, k processes at once (run/devis_k.py)
+    eval: dict | None = None  # {"models": "a0q:0,b0s:1", "levels_lam": "0.1", "only": ""}: J1's evaluation (run/eval_j1.py)
 
     @classmethod
     def from_env(cls, env=os.environ):
@@ -98,16 +105,26 @@ def kill_run(key: str):
 def watch(job: Job, home: Path, started: float, stop: threading.Event, verdicts: dict, poll=30.0):
     """Every `poll` s: cut a diverging run, and everything when the deadline passes."""
     while not stop.wait(poll):
+        if (home / "STOP_ALL").exists():
+            verdicts["_stop_all"] = "killed by the Mac"
+            for r in job.to_runs():
+                kill_run(r.key)
+            return
         if expired(started, time.time(), job.hours):
             verdicts["_deadline"] = f"deadline of {job.hours} h"
             for r in job.to_runs():
                 kill_run(r.key)
             return
         for r in job.to_runs():
+            marker = home / f"KILL_{r.key}"
+            if r.key not in verdicts and marker.exists():
+                lines = marker.read_text(errors="replace").splitlines()
+                verdicts[r.key] = "killed by the Mac: " + (lines[0] if lines else "")
+                kill_run(r.key)
             log = home / "logs" / f"{r.key}.log"
             if r.key in verdicts or not log.exists():
                 continue
-            why = diverged(val_losses(log.read_text(errors="replace").rsplit("=== launch", 1)[-1]))
+            why = diverged(trained_val_losses(log.read_text(errors="replace").rsplit("=== launch", 1)[-1]))
             if why:
                 verdicts[r.key] = why
                 kill_run(r.key)
@@ -126,7 +143,7 @@ def pack(home: Path, dest: Path, verdicts: dict, results: dict) -> Path:
         for name in ("bench.json", "devis_k.json", "boot.log", "boot_times.txt"):  # boot.*: where the pod's time went (install...)
             if (home / name).exists():
                 tar.add(home / name, arcname=name)
-        for sub in ("checkpoints", "logs", "logs_bench", "devis"):  # devis: each timing process's grid and log  # logs_bench: why a bench run failed, if one did
+        for sub in ("checkpoints", "logs", "logs_bench", "devis", "eval_j1"):  # devis: each timing process's grid and log  # logs_bench: why a bench run failed, if one did
             if (home / sub).exists():
                 tar.add(home / sub, arcname=sub)
         if (home / "spt").exists():
@@ -167,6 +184,9 @@ def main():
 
     def one(run: Run):
         try:
+            if (home / "STOP_ALL").exists() or (home / f"KILL_{run.key}").exists():
+                results[run.key] = "FAILED: killed by the Mac"
+                return
             results[run.key] = str(train(run, home, device="gpu", extra=job.extra))
         except Exception as e:  # noqa: BLE001 - a cut or failed run must not stop the others
             results[run.key] = f"FAILED: {type(e).__name__}: {str(e)[:200]}"

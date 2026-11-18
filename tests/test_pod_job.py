@@ -95,3 +95,50 @@ def test_bench_job_is_read_from_the_environment_and_its_file_is_packed(tmp_path)
     assert "boot_times.txt" in tarfile.open(pj.pack(home, tmp_path / "r3.tgz", {}, {})).getnames()  # install timing
     (home / "bench.json").unlink()
     assert "bench.json" not in tarfile.open(pj.pack(home, tmp_path / "r2.tgz", {}, {})).getnames()  # absent: not invented
+
+
+def test_watch_honors_mac_kill_and_stop_files(tmp_path, monkeypatch):
+    class Poll:
+        def __init__(self):
+            self.count = 0
+
+        def wait(self, _):
+            self.count += 1
+            return self.count > 2
+
+    def ok(fn):
+        home = tmp_path
+        job = pj.Job(runs=["a0q:0", "b3f:1"])
+        marker = home / "KILL_J1_a0q_s0"
+        marker.write_text("outlier\nextra detail\n")
+        kills, verdicts = [], {}
+        monkeypatch.setattr(pj, "kill_run", kills.append)
+        fn(job, home, pj.time.time(), Poll(), verdicts, poll=0)
+        one = kills == ["J1_a0q_s0"] and verdicts == {"J1_a0q_s0": "killed by the Mac: outlier"}
+        marker.unlink()
+        (home / "STOP_ALL").touch()
+        kills.clear()
+        verdicts.clear()
+        fn(job, home, pj.time.time(), Poll(), verdicts, poll=0)
+        all_runs = kills == ["J1_a0q_s0", "J1_b3f_s1"] and "_stop_all" in verdicts
+        (home / "STOP_ALL").unlink()
+        return one and all_runs
+
+    def only_with_logs(job, home, started, stop, verdicts, poll=0):
+        # Mutant: new kill files are checked only after a training log exists.
+        if not (home / "logs").exists():
+            return
+        pj.watch(job, home, started, stop, verdicts, poll)
+
+    def ignores_stop_all(job, home, started, stop, verdicts, poll=0):
+        marker = home / "STOP_ALL"
+        existed = marker.exists()
+        if existed:
+            marker.unlink()
+        pj.watch(job, home, started, stop, verdicts, poll)
+        if existed:
+            marker.touch()
+
+    assert ok(pj.watch)
+    assert not ok(only_with_logs)
+    assert not ok(ignores_stop_all)
