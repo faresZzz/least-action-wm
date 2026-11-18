@@ -154,6 +154,12 @@ def list_instances(key):
         params["after_token"] = data["next_token"]
 
 
+def stopped_before_start(instance, running_since, waited_s, grace_s=180):
+    """True when Vast itself asked to stop an instance that never ran, after a short grace."""
+    return (running_since is None and instance.get("intended_status") == "stopped"
+            and instance.get("actual_status") != "running" and waited_s >= grace_s)
+
+
 def never_started(actual_status, waited_s, limit_s=1200):
     return actual_status != "running" and waited_s >= limit_s
 

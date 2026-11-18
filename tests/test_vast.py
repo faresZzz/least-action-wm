@@ -59,6 +59,17 @@ def test_never_started_obeys_boundary_and_running_exception():
     assert not ok(lambda status, waited, limit=1200: status is None)
 
 
+def test_stopped_before_start_gives_up_early_only_when_vast_stopped_it():
+    seen = {"actual_status": "created", "intended_status": "stopped"}
+
+    def ok(fn):
+        return (fn(seen, None, 200) and not fn(seen, None, 100)
+                and not fn(dict(seen, intended_status="running"), None, 900)
+                and not fn(dict(seen, actual_status="running"), 1.0, 900))
+    assert ok(v.stopped_before_start)
+    assert not ok(lambda i, r, w, grace_s=180: w >= grace_s)  # mutant: gives up on any slow start
+
+
 def test_exit_action_never_destroys_unfetched_data():
     def ok(fn):
         return fn(True) == "destroy" and fn(False) == "stop"

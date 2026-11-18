@@ -189,6 +189,10 @@ def launch(a, offers, job):
                     break
                 if now - running_since > 300:  # the GPU is billed while we wait (18/11: 0.08 $ for nothing)
                     raise RuntimeError("SSH indisponible 5 min après le démarrage")
+            elif v.stopped_before_start(info, running_since, now - started):
+                # 18/11, twice (4090 Henan, 3990X Puerto Rico): Vast set intended_status "stopped" within a minute and
+                # the instance sat in loading/created for the whole 20 min. Give up after 3 min instead.
+                raise RuntimeError("Vast a arrêté l'instance avant son démarrage : essayer une autre offre")
             elif v.never_started(info.get("actual_status"), now - started):
                 raise RuntimeError("Instance jamais démarrée en 20 min")
             time.sleep(10)
