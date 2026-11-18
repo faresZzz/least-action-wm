@@ -37,7 +37,7 @@ destroy_instance() { instance_action destroy; }
 # Start timer BEFORE host check: even a hanging CUDA call must eventually stop.
 ( sleep "${SLD_HARD_S:-14400}"; stop_instance ) &
 nvidia-smi | head -4
-python3 - <<'PY' || { echo "HOST CHECK FAILED: destroying the instance"; destroy_instance; exit 1; }
+[ "${SLD_CPU_ONLY:-0}" = 1 ] && echo "CPU-only job: no CUDA host check" || python3 - <<'PY' || { echo "HOST CHECK FAILED: destroying the instance"; destroy_instance; exit 1; }
 import ctypes, sys
 c = ctypes.CDLL("libcuda.so.1")
 v, dev, ctx, ptr = ctypes.c_int(), ctypes.c_int(), ctypes.c_void_p(), ctypes.c_void_p()
@@ -62,16 +62,31 @@ tar xzf sld_bundle.tar.gz || { stop_instance; exit 1; }
 mkdir -p /workspace/home/datasets && mv -f weak_pendulum.h5 /workspace/home/datasets/ 2>/dev/null
 python3 -m pip install -q uv==0.11.7 || python3 -m pip install -q --break-system-packages uv==0.11.7 || { stop_instance; exit 1; }
 stamp uv_ready
-export UV_PROJECT_ENVIRONMENT=/workspace/app/.venv
+cd "/workspace/app/${SLD_WORKDIR:-.}" || { stop_instance; exit 1; }
+APP=$PWD
+export UV_PROJECT_ENVIRONMENT=$APP/.venv
 # Install timed in two parts (17/11: ~46 min in all on a 3090 host, cause unknown): download + install, then bytecode.
 unset VIRTUAL_ENV   # the image's /venv/main must not receive our packages
 uv python install 3.12 || { stop_instance; exit 1; }   # the image has 3.13; the project pins 3.12
-uv sync --frozen --no-install-project && uv pip install --python /workspace/app/.venv/bin/python --no-deps -e . || { stop_instance; exit 1; }
+uv sync --frozen --no-install-project && uv pip install --python "$APP/.venv/bin/python" --no-deps -e . || { stop_instance; exit 1; }
 stamp synced
-du -sh ~/.cache/uv /workspace/app/.venv 2>/dev/null
-/workspace/app/.venv/bin/python -m compileall -q -j 0 /workspace/app/.venv/lib >/dev/null 2>&1
+du -sh ~/.cache/uv "$APP/.venv" 2>/dev/null
+"$APP/.venv/bin/python" -m compileall -q -j 0 "$APP/.venv/lib" >/dev/null 2>&1
 stamp bytecode
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader   # which card we really got
 stamp job_start
-/workspace/app/.venv/bin/python -m least_action_wm.run.vast_job
+if [ -n "${SLD_RUN:-}" ]; then
+  # Generic job (CTE M2, 18/11): the launcher chose the command and its parallelism from the offer's vCPUs.
+  echo "run: $SLD_RUN"; nproc; free -g | head -2
+  PATH="$APP/.venv/bin:$PATH" bash -c "$SLD_RUN" > /workspace/home/run.log 2>&1
+  echo "run exit $?" >> /workspace/home/run.log
+  stamp run_done
+  # shellcheck disable=SC2086  # SLD_FETCH is a glob on purpose
+  tar czf /workspace/home/result.tar.gz -C "$APP" $SLD_FETCH -C /workspace/home run.log boot.log boot_times.txt
+  touch /workspace/home/DONE
+  for ((i=0; i<${SLD_FETCH_WAIT_MIN:-30}*12; i++)); do [ -f /workspace/home/FETCHED ] && break; sleep 5; done
+  [ -f /workspace/home/FETCHED ] && destroy_instance || stop_instance
+  exit 0
+fi
+"$APP/.venv/bin/python" -m least_action_wm.run.vast_job
 stop_instance

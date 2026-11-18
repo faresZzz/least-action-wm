@@ -304,6 +304,32 @@ def test_onstart_installs_our_public_key_before_booting():
     assert not ok(dict(body, onstart=body["onstart"].split("\n", 1)[1]))  # mutant: relies on Vast alone (18/11)
 
 
+def test_cpu_only_job_uses_every_effective_vcpu_and_skips_the_cuda_check():
+    """CTE M2 (18/11): 6 evaluations side by side get vCPU // 6 threads each, from the share Vast rents us
+    (cpu_cores_effective), never from the whole host (cpu_cores)."""
+    import types
+    spec = importlib.util.spec_from_file_location("vast_launcher_cpu", ROOT / "scripts/vast_run.py")
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+    a = types.SimpleNamespace(run="py eval.py --jobs {jobs} --threads {threads}", jobs=6, workdir="cte",
+                              fetch="results/jalon1/full/eval_*", cpu_only=True)
+    offer = {"cpu_cores_effective": 32.0, "cpu_cores": 256}
+    boot = v.BOOT.read_text()
+
+    def ok(env_fn, boot):
+        env = env_fn(a, offer)
+        return (env["SLD_RUN"] == "py eval.py --jobs 6 --threads 5" and env["SLD_WORKDIR"] == "cte"
+                and env["SLD_CPU_ONLY"] == "1" and env_fn(a, {"cpu_cores_effective": 4})["SLD_RUN"].endswith("1")
+                and 'SLD_CPU_ONLY:-0}" = 1 ]' in boot and 'bash -c "$SLD_RUN"' in boot and "touch /workspace/home/DONE" in boot)
+    assert ok(launcher.generic_env, boot)
+
+    def whole_host(a, o):  # mutant: counts the host's 256 cores, not our share
+        return launcher.generic_env(a, dict(o, cpu_cores_effective=o.get("cpu_cores", 1)))
+    assert not ok(whole_host, boot)
+    assert not ok(launcher.generic_env, boot.replace('SLD_CPU_ONLY:-0}" = 1 ]', 'SLD_CPU_ONLY:-0}" = 9 ]'))
+    assert launcher.generic_env(types.SimpleNamespace(run=""), offer) == {}  # SLD jobs unchanged
+
+
 @pytest.mark.parametrize("retrieval_ok", [True, False])
 def test_launcher_acknowledges_only_complete_retrieval_and_cleans_up(tmp_path, monkeypatch, retrieval_ok):
     import subprocess

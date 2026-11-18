@@ -37,7 +37,17 @@ def make_bundle(dest):
     return module.make_bundle(dest)
 
 
-def create_body(job, disk, label, hard, ssh_pub=""):
+def generic_env(a, offer) -> dict:
+    """CPU-only job (CTE M2, 18/11): use every vCPU Vast gives us. `--run` may hold {jobs} and {threads}; threads =
+    the offer's effective vCPUs split evenly between the jobs side by side (at least 1)."""
+    if not getattr(a, "run", ""):
+        return {}
+    threads = max(1, int(float(offer.get("cpu_cores_effective") or 1)) // max(1, a.jobs))
+    return {"SLD_RUN": a.run.format(jobs=a.jobs, threads=threads), "SLD_WORKDIR": a.workdir,
+            "SLD_FETCH": a.fetch, "SLD_CPU_ONLY": "1" if a.cpu_only else "0"}
+
+
+def create_body(job, disk, label, hard, ssh_pub="", extra_env=None):
     # PUT /asks/{id}/, env dict and SSH runtype verified in create__instance/get_runtype:
     # https://github.com/vast-ai/vast-python/blob/master/vast.py
     # gzip + base64: the API page caps onstart at 4048 characters, plain base64 was 4862.
@@ -53,7 +63,7 @@ def create_body(job, disk, label, hard, ssh_pub=""):
     return {"client_id": "me", "image": v.IMAGE, "disk": disk, "label": label, "onstart": onstart,
             "runtype": "ssh_direc ssh_proxy", "cancel_unavail": True,
             "env": {"SLD_JOB": json.dumps(job), "SLD_HARD_S": str(hard), "SLD_FETCH_WAIT_MIN": "30",
-                    "SLD_SSH_PUB": ssh_pub}}
+                    "SLD_SSH_PUB": ssh_pub, **(extra_env or {})}}
 
 
 def check(key):
@@ -81,10 +91,10 @@ def launch(a, offers, job):
         with (out / "launcher.log").open("a") as stream:
             stream.write(line + "\n")
 
-    bundle = make_bundle(out / "sld_bundle.tar.gz")
+    bundle = Path(a.bundle).expanduser() if getattr(a, "bundle", "") else make_bundle(out / "sld_bundle.tar.gz")
     # One hour total margin: up to 20min startup/SSH, 30min FETCHED, 10min delivery.
     hard = int((a.hours + 1) * 3600)
-    body = create_body(job, a.disk, label, hard, public_key.read_text().strip())
+    ssh_pub = public_key.read_text().strip()
     instance_id, fetched, delivered, started = None, False, False, time.monotonic()
 
     def listing(tag):
@@ -112,6 +122,10 @@ def launch(a, offers, job):
             if ceiling > a.max_cost:
                 raise RuntimeError("Plafond de l'offre suivante au-delà de --max-cost")
             log(f"Offre {offer['id']}, plafond estimé {ceiling:.4f} $ (15 Go)")
+            extra = generic_env(a, offer)
+            if extra:
+                log(f"Commande : {extra['SLD_RUN']}")
+            body = create_body(job, a.disk, label, hard, ssh_pub, extra)
             try:
                 response = v.api("PUT", f"/asks/{offer['id']}/", key, body)
                 instance_id = int(response["new_contract"])
@@ -185,8 +199,9 @@ def launch(a, offers, job):
                 break
             try:
                 # Keep a fresh copy of boot.log: if the instance dies, the reason stays on the Mac (17/11 trials).
-                subprocess.run([*scp, target + ":/workspace/home/boot.log", str(out / "boot.log")], timeout=40,
-                               capture_output=True)
+                for name in ("boot.log", "run.log"):
+                    subprocess.run([*scp, target + f":/workspace/home/{name}", str(out / name)], timeout=40,
+                                   capture_output=True)
                 done = subprocess.run([*ssh, "test -f /workspace/home/DONE"], timeout=40, capture_output=True)
                 if done.returncode == 0:
                     for name in ("result.tar.gz", "boot.log", "boot_times.txt"):
@@ -243,6 +258,13 @@ def main():
     parser.add_argument("--min-cpu-ghz", type=float, default=4.0, help="Fréquence max du CPU de l'hôte (cpu_ghz Vast)")
     parser.add_argument("--max-cost", type=float, default=.5, help="Plafond estimé en $, hypothèse 15 Go")
     parser.add_argument("--ssh-key", default="~/.ssh/vast_ed25519")
+    # Generic CPU-only job (CTE M2): a ready bundle, a command, the outputs to bring back.
+    parser.add_argument("--bundle", default="", help="paquet .tar.gz tout prêt (sinon le paquet SLD)")
+    parser.add_argument("--workdir", default=".", help="dossier du projet dans le paquet (CTE : cte)")
+    parser.add_argument("--run", default="", help="commande lancée dans --workdir ; {jobs} et {threads} remplacés")
+    parser.add_argument("--jobs", type=int, default=6, help="tâches côte à côte ; threads = vCPU effectifs // jobs")
+    parser.add_argument("--fetch", default="", help="motif des fichiers à rapatrier, relatif à --workdir")
+    parser.add_argument("--cpu-only", action="store_true", help="aucun GPU requis : pas de filtre CUDA ni de contrôle")
     a = parser.parse_args()
     if a.cmd == "check":
         raise SystemExit(check(v.read_key()))
@@ -254,13 +276,21 @@ def main():
     if a.bench:
         arm, ks, steps = a.bench.split(":")
         job["bench"] = {"arm": arm, "ks": [int(k) for k in ks.split(",")], "steps": int(steps)}
-    # Validate stage/run syntax before any rental.
-    from least_action_wm.run.pod_job import Job
-    Job(**job).to_runs()
-    if a.cmd == "go" and not (job["runs"] or a.bench):
-        parser.error("go nécessite --runs ou --bench")
+    if a.run:
+        if not (a.bundle and Path(a.bundle).expanduser().is_file() and a.fetch) or a.jobs <= 0:
+            parser.error("--run nécessite --bundle (fichier existant), --fetch et --jobs > 0")
+    else:
+        # Validate stage/run syntax before any rental.
+        from least_action_wm.run.pod_job import Job
+        Job(**job).to_runs()
+        if a.cmd == "go" and not (job["runs"] or a.bench):
+            parser.error("go nécessite --runs ou --bench")
     names = [name.strip() for group in a.gpu for name in group.split(",") if name.strip()]
-    query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=names, min_cpu_ghz=a.min_cpu_ghz)
+    query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=None if a.cpu_only else names,
+                           min_cpu_ghz=a.min_cpu_ghz)
+    if a.cpu_only:  # any card, any driver: only the CPU, the RAM and the price matter
+        query.pop("cuda_max_good", None)
+        query.pop("gpu_ram", None)
     query["disk_space"] = {"gte": a.disk}
     offers = v.rank_offers(v.public_offers(query, v.read_key() if a.cmd == "go" else ""), a.disk, GB_MOVED,
                            a.hours, a.hours + 1)
