@@ -29,12 +29,12 @@ SNAP_FIELDS = ("id", "label", "actual_status", "intended_status", "public_ipaddr
                "ssh_port", "gpu_name", "cuda_max_good", "dph_total", "start_date")
 
 
-def make_bundle(dest):
+def make_bundle(dest, extra=None):
     # Reuse the existing packer without changing its file or requiring scripts to be installed.
     spec = importlib.util.spec_from_file_location("sld_runpod_bundle", ROOT / "scripts/runpod_run.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.make_bundle(dest)
+    return module.make_bundle(dest, extra)
 
 
 def generic_env(a, offer) -> dict:
@@ -66,15 +66,16 @@ def create_body(job, disk, label, hard, ssh_pub="", extra_env=None):
                     "SLD_SSH_PUB": ssh_pub, **(extra_env or {})}}
 
 
-def check(key):
-    left = v.instances_left(v.list_instances(key))
+def check(key, ignore=()):
+    """Instances still alive, except `ignore` (another thread's running job, named on the command line)."""
+    left = [r for r in v.instances_left(v.list_instances(key)) if r.get("id") not in set(ignore)]
     print("Instances restantes :", [(r.get("id"), r.get("actual_status")) for r in left], flush=True)
     return 1 if left else 0
 
 
 def launch(a, offers, job):
     key = v.read_key()
-    if check(key):
+    if check(key, getattr(a, "ignore_instance", ())):
         raise RuntimeError("Une instance existe déjà : la traiter avant go")
     ssh_key = Path(a.ssh_key).expanduser()
     public_key = Path(str(ssh_key) + ".pub")
@@ -91,7 +92,12 @@ def launch(a, offers, job):
         with (out / "launcher.log").open("a") as stream:
             stream.write(line + "\n")
 
-    bundle = Path(a.bundle).expanduser() if getattr(a, "bundle", "") else make_bundle(out / "sld_bundle.tar.gz")
+    if getattr(a, "bundle", ""):
+        bundle = Path(a.bundle).expanduser()
+    else:  # the planners' timings need the J0 points inside the bundle
+        from least_action_wm.run.devis_k import bundle_files
+        dest = out / "sld_bundle.tar.gz"
+        bundle = make_bundle(dest, bundle_files(ROOT)) if job.get("devis") else make_bundle(dest)
     # One hour total margin: up to 20min startup/SSH, 30min FETCHED, 10min delivery.
     hard = int((a.hours + 1) * 3600)
     ssh_pub = public_key.read_text().strip()
@@ -132,7 +138,8 @@ def launch(a, offers, job):
                 break
             except (RuntimeError, KeyError, ValueError, TypeError) as creation_error:
                 # A failed HTTP request can have created an instance: reconcile before any retry.
-                rows = v.instances_left(v.list_instances(key))
+                rows = [r for r in v.instances_left(v.list_instances(key))
+                        if r.get("id") not in set(getattr(a, "ignore_instance", ()))]
                 mine = [r for r in rows if r.get("label") == label]
                 if len(mine) == 1:
                     instance_id = mine[0]["id"]
@@ -236,7 +243,7 @@ def launch(a, offers, job):
                         raise RuntimeError("Arrêt non confirmé : exécuter check")
                     log("Instance arrêtée, disque conservé pour récupération (stockage encore facturé)")
         finally:
-            status = check(key)
+            status = check(key, getattr(a, "ignore_instance", ()))
     if status or not fetched:
         raise RuntimeError("Fin incomplète : voir launcher.log et check")
 
@@ -247,6 +254,10 @@ def main():
     parser.add_argument("--stage", default="J1")
     parser.add_argument("--runs", default="")
     parser.add_argument("--bench", default="")
+    parser.add_argument("--ignore-instance", type=int, nargs="*", default=[],
+                        help="instances d'un autre travail en cours, à ne pas compter (ex. CTE M2)")
+    parser.add_argument("--skip-offer", type=int, nargs="*", default=[], help="offres à écarter (hôte déjà en échec)")
+    parser.add_argument("--devis", default="", help="ks:reps, e.g. 1,4:2 (planners' timings, run/devis_k.py)")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--hours", type=float, default=2)
     parser.add_argument("--extra", nargs="*", default=[])
@@ -276,6 +287,11 @@ def main():
     if a.bench:
         arm, ks, steps = a.bench.split(":")
         job["bench"] = {"arm": arm, "ks": [int(k) for k in ks.split(",")], "steps": int(steps)}
+    if a.devis:
+        ks, reps = a.devis.split(":")
+        job["devis"] = {"ks": [int(k) for k in ks.split(",")], "reps": int(reps)}
+        if min(job["devis"]["ks"]) <= 0 or job["devis"]["reps"] <= 0:
+            parser.error("--devis : k et reps positifs")
     if a.run:
         if not (a.bundle and Path(a.bundle).expanduser().is_file() and a.fetch) or a.jobs <= 0:
             parser.error("--run nécessite --bundle (fichier existant), --fetch et --jobs > 0")
@@ -283,8 +299,8 @@ def main():
         # Validate stage/run syntax before any rental.
         from least_action_wm.run.pod_job import Job
         Job(**job).to_runs()
-        if a.cmd == "go" and not (job["runs"] or a.bench):
-            parser.error("go nécessite --runs ou --bench")
+        if a.cmd == "go" and not (job["runs"] or a.bench or a.devis):
+            parser.error("go nécessite --runs, --bench ou --devis")
     names = [name.strip() for group in a.gpu for name in group.split(",") if name.strip()]
     query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=None if a.cpu_only else names,
                            min_cpu_ghz=a.min_cpu_ghz)
@@ -294,6 +310,7 @@ def main():
     query["disk_space"] = {"gte": a.disk}
     offers = v.rank_offers(v.public_offers(query, v.read_key() if a.cmd == "go" else ""), a.disk, GB_MOVED,
                            a.hours, a.hours + 1)
+    offers = [o for o in offers if o.get("id") not in set(a.skip_offer)]  # hosts that already failed us
     if not offers:
         raise SystemExit("Aucune offre répondant aux contraintes")
     for offer in offers[:5] if a.cmd == "offers" else offers[:1]:

@@ -926,3 +926,32 @@ Raison : la règle de lisibilité du 17/11 échoue pour a0q (ω lu à 0,66 rad/s
   s'explique pas entièrement par ces lignes (facturation en retard ou montant réservé : inconnu). Dossier pour le support
   RunPod : `runs/runpod/incidents/` (deux pods à réclamer). Désormais chaque pod garde `pod_snapshots.jsonl` et
   `launcher.log`, et la veille ajoute chaque tentative à `runs/runpod/launch_history.log`.
+
+## 2026-11-18 — essai Vast « entraînement + planificateurs », règle écrite AVANT (feu vert de Captain, 10 h 37 et 10 h 42)
+
+But : remplacer l'évaluation de J1 « 2 à 14 $ » par un chiffre mesuré, et choisir la carte (5070 Ti et/ou 5090).
+Sur chaque carte, une instance : banc b3f k = 6 (300 pas), puis `run/devis_k.py` (grille de J0 sur les points a0q,
+b0s, b3f ; k = 1 puis k = 4 processus côte à côte ; reps = 2) et une empreinte par modèle (coût de 64 suites
+d'actions fixes, graine 0, H = 42, son gradient, l'ordre des suites). Plafond : 0,30 $ pour les deux essais.
+Règles de lecture :
+1. Devis de l'évaluation sur une carte = heures L40S de J0 (devis.json) × (temps de la grille sur la carte / temps sur
+   L40S, cases communes) ÷ f, f = facteur `devis_k.factor` à k = 4 (k = 1 si f < 1,2).
+2. Changer de carte entre entraînement et évaluation est accepté si, pour les 3 modèles, l'empreinte de la carte
+   d'entraînement et celle de la carte d'évaluation gardent la même meilleure suite et les mêmes 8 élites, avec un
+   écart relatif de coût ≤ 1e-2. Référence du Mac (CPU contre MPS, `runs/vast/devis_fingerprint_mac.json`) :
+   écart max 1,9e-3 (b0s), mêmes choix pour les 3 modèles. Sinon : entraîner et évaluer sur la même carte.
+3. Une case qui manque de mémoire est notée, pas comptée ; si plus d'un tiers des cases de CEM LeHami manquent sur
+   une carte, cette carte n'est pas retenue pour l'évaluation.
+
+### Résultats (18/11, 12 h 30 ; ≈ 0,21 $, estimation : le solde Vast n'est pas lisible avec la clé)
+- 5070 Ti Iowa (Ryzen 8945HS) : SSH « Permission denied » 5 min, détruite (≈ 0,03 $). Lanceur : `--skip-offer`, et
+  `--ignore-instance` (l'instance M2 de CTE bloquait le lancement et la réconciliation).
+- 5090 Corée (Ryzen 7800X3D), chronométrage seul, 9 min : grille 0,78 × L40S (73 cases communes) ; f(k = 4) = 1,06,
+  GPU à 100 % → règle 1 : f = 1. Pire case : 1 (k = 1) à 3 (k = 4) cases GD de 800 lignes sans mémoire.
+- 5070 Ti Washington (Ryzen 5900XT) : banc b3f k = 6 26,5 pas/s (comme le 18/11 matin) ; grille 1,62 × L40S
+  (71 cases ; GD 800 lignes à H = 42 sans mémoire pour b0s et b3f) ; f(k = 4) = 1,06 → f = 1.
+- Règle 2 : 5070 Ti contre 5090, mêmes meilleure suite et 8 élites pour a0q, b0s, b3f ; écart de coût max 2,6e-4
+  (b0s) → **changement de carte accepté**. (Carte contre CPU du Mac : b0s 5 % de coût, mêmes choix ; le TF32 des
+  convolutions cuDNN est le suspect, non démontré.) Règle 3 : aucune case de CEM LeHami ne manque.
+- Devis J1 : entraînements 5070 Ti ≈ 2–3 $ (≈ 10 h) ; évaluation 5090 13–17 h ≈ 7–11 $, ou 5070 Ti 28–36 h ≈ 6–10 $.
+  **J1 ≈ 8 à 14 $.** L'évaluation de J1 elle-même n'existe pas encore pour Vast (à écrire).

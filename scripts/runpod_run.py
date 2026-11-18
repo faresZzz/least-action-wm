@@ -34,7 +34,8 @@ RATE = {"NVIDIA GeForce RTX 4090": 0.34, "NVIDIA GeForce RTX 3090": 0.22, "NVIDI
         "NVIDIA GeForce RTX 4080 SUPER": 0.28, "NVIDIA RTX A6000": 0.33}  # Community, RunPod catalog 17/11 22:30
 
 
-def make_bundle(dest: Path) -> Path:
+def make_bundle(dest: Path, extra: dict | None = None) -> Path:
+    """`extra`: arcname -> local file added as is (Vast planner timings: the J0 points)."""
     def keep(ti):  # same exclusions as the Modal image: whole path components, or file suffixes
         parts = Path(ti.name).parts
         return None if any(p in SKIP_DIRS for p in parts) or ti.name.endswith(SKIP_SUFFIX) else ti
@@ -42,6 +43,8 @@ def make_bundle(dest: Path) -> Path:
         for p in ("third_party/LeHami", "third_party/stable-worldmodel", "src", "configs", "pyproject.toml", "uv.lock"):
             tar.add(ROOT / p, arcname=p, filter=keep)
         tar.add(ROOT / "data" / "weak_pendulum.h5", arcname="weak_pendulum.h5")
+        for arcname, path in (extra or {}).items():
+            tar.add(path, arcname=arcname)
     return dest
 
 

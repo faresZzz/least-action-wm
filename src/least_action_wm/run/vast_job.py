@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from least_action_wm.run.pod_job import Job, Run, diverged, expired, kill_run, pack, train, watch
+from least_action_wm.run.train import ROOT
 from least_action_wm.run.vast import api
 
 
@@ -54,7 +55,13 @@ def main():
             from least_action_wm.run.bench import run_k
             res = [run_k(home, job.bench["arm"], int(k), int(job.bench["steps"])) for k in job.bench["ks"]]
             (home / "bench.json").write_text(json.dumps(res, indent=1))
-        else:
+        if job.devis:  # after the bench, never at the same time: each would slow the other down
+            from least_action_wm.run import devis_k
+            (home / "devis").mkdir(exist_ok=True)
+            res = devis_k.run_k(ROOT / "devis_ckpts", home / "devis", [int(k) for k in job.devis["ks"]],
+                                int(job.devis.get("reps", 2)))
+            (home / "devis_k.json").write_text(json.dumps(res, indent=1))
+        if not (job.bench or job.devis):
             with ThreadPoolExecutor(max_workers=max(1, job.k)) as pool:
                 list(pool.map(one, job.to_runs()))
     except Exception as exc:

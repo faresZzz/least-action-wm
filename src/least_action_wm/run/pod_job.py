@@ -77,6 +77,7 @@ class Job:
     out_code: str = ""  # one-time code of `runpodctl send` for the results (chosen by the Mac)
     send_wait_min: float = 30.0
     bench: dict | None = None  # {"arm": "b3f", "ks": [1, 2, 4], "steps": 200}: measure speed and GPU use, train nothing
+    devis: dict | None = None  # {"ks": [1, 4], "reps": 2}: planners' timings, k processes at once (run/devis_k.py)
 
     @classmethod
     def from_env(cls, env=os.environ):
@@ -115,17 +116,17 @@ def watch(job: Job, home: Path, started: float, stop: threading.Event, verdicts:
 def pack(home: Path, dest: Path, verdicts: dict, results: dict) -> Path:
     """Everything the analysis will ask for, in one archive: checkpoints (best, last, config, done, environment),
     every run's log, the Manager caches without their (large, redundant) checkpoints, and a manifest."""
-    for extra in ("bench.json",):
+    for extra in ("bench.json", "devis_k.json"):
         if (home / extra).exists():
             results[extra] = "included"
     manifest = home / "job_result.json"
     manifest.write_text(json.dumps({"results": results, "verdicts": verdicts}, indent=1))
     with tarfile.open(dest, "w:gz") as tar:
         tar.add(manifest, arcname="job_result.json")
-        for name in ("bench.json", "boot.log", "boot_times.txt"):  # boot.*: where the pod's time went (install...)
+        for name in ("bench.json", "devis_k.json", "boot.log", "boot_times.txt"):  # boot.*: where the pod's time went (install...)
             if (home / name).exists():
                 tar.add(home / name, arcname=name)
-        for sub in ("checkpoints", "logs", "logs_bench"):  # logs_bench: why a bench run failed, if one did
+        for sub in ("checkpoints", "logs", "logs_bench", "devis"):  # devis: each timing process's grid and log  # logs_bench: why a bench run failed, if one did
             if (home / sub).exists():
                 tar.add(home / sub, arcname=sub)
         if (home / "spt").exists():
