@@ -528,3 +528,20 @@ def test_sanity_check_never_serves_as_the_baseline_of_a_cut():
         return pj.diverged(losses(text)) is None and pj.diverged(losses(log([.05, .06, .07, 1.2]))) is not None
     assert ok(pj.trained_val_losses)
     assert not ok(pj.val_losses)  # mutant: the sanity value is kept, 0.08 > 20 x 0.001 cuts a healthy run
+
+
+def test_eval_rows_alert_on_a_failed_condition():
+    logs = {0: "[eval_j1] a0q:0 gd_b1_H9_lam0 lifted 3/20\n[eval_j1] FAILED a0q:0 gd_b4_H81_lam0.1: RuntimeError: x\n"}
+
+    def ok(fn):
+        r = fn([["a0q:0"]], logs, 40)[0]
+        return r["verdict"] == "alert" and "1 condition(s) failed" in r["reason"]
+
+    def traceback_only(cards, lg, per):  # mutant: only a Python traceback raises the alert
+        rows = f.eval_rows(cards, lg, per)
+        for row in rows:
+            if "Traceback" not in lg.get(row["card"], ""):
+                row.update(verdict="ok", reason="")
+        return rows
+    assert ok(f.eval_rows)
+    assert not ok(traceback_only)

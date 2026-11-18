@@ -171,3 +171,13 @@ def test_eval_command_reads_the_dataset_where_the_boot_script_puts_it(tmp_path):
         return c
     assert ok(vj.eval_command)
     assert not ok(at_root)
+
+
+def test_out_of_memory_covers_cublas_and_chunks_are_fixed_per_condition():
+    def ok(oom, chunk):
+        cub = RuntimeError("CUDA error: CUBLAS_STATUS_ALLOC_FAILED when calling `cublasCreate(handle)`")
+        same = {chunk(ev.Condition(a, 0, "gd", "4", 81, 0.1)) for a in ("a0q", "b0s", "b3f")}
+        return (oom(cub) and not oom(RuntimeError("shape mismatch")) and same == {5}
+                and chunk(ev.Condition("b3f", 0, "cem_lehami", "1", 81, 0.1)) == 20)
+    assert ok(ev.out_of_memory, ev.chunk_for)
+    assert not ok(lambda e: isinstance(e, torch.OutOfMemoryError), ev.chunk_for)  # mutant: the 18/11 crash again

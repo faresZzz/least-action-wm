@@ -228,19 +228,32 @@ def summary(S):
     return {"lifted": int(sum(lifted)), "held": int(sum(held)), "episodes": len(S)}
 
 
-def run_chunked(world, c, chunk=20):
-    """The 20 episodes in chunks: halve the chunk on a GPU out-of-memory (episodes are independent; time barely moves).
-    Every chunk restarts the planner seed: a chunked condition is not bit-identical to an unchunked one (recorded)."""
-    starts = cl.start_states()
+def chunk_for(c: Condition) -> int:
+    """Episodes per batch, fixed per condition and the same for every model (the planner's random draws depend on
+    it). GD at budget 4 has 800 rows of backprop: at H >= 42 that does not fit for LeWM (L40S 17/11, 5090 18/11)."""
+    return 5 if (c.planner == "gd" and c.level == "4" and c.H >= 42) else 20
+
+
+def out_of_memory(exc) -> bool:
+    """CUDA out of memory, as torch raises it or as cuBLAS / cuDNN report it (18/11 on a 5090: CUBLAS_STATUS_ALLOC_FAILED)."""
+    return isinstance(exc, torch.OutOfMemoryError) or (isinstance(exc, RuntimeError) and any(
+        k in str(exc) for k in ("out of memory", "CUBLAS_STATUS_ALLOC_FAILED", "CUDNN_STATUS_ALLOC_FAILED")))
+
+
+def run_chunked(world, c, chunk=None):
+    """The 20 episodes in chunks of `chunk_for(c)`; halved again only on an out-of-memory, as a last resort (recorded:
+    every chunk restarts the planner seed, so a halved condition is not comparable draw for draw)."""
+    starts, chunk = cl.start_states(), chunk or chunk_for(c)
     while True:
         try:
             parts = [run(world, c.H, c.lam, c.setting(), starts=starts[i:i + chunk]) for i in range(0, len(starts), chunk)]
             break
-        except torch.OutOfMemoryError:
-            if chunk == 1:
+        except (torch.OutOfMemoryError, RuntimeError) as exc:
+            if not out_of_memory(exc) or chunk == 1:
                 raise
             chunk //= 2
-            torch.cuda.empty_cache()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
     S = np.concatenate([p[0] for p in parts])
     U = np.concatenate([p[1] for p in parts])
     return S, U, [p[2] for p in parts], chunk
@@ -326,7 +339,13 @@ def main():
         world = ModelWorld(load_model(Path(a.ckpts), arm, int(seed), a.device, feats))
         for c in todo:
             t0 = time.time()
-            S, U, logs, chunk = run_chunked(world, c)
+            try:
+                S, U, logs, chunk = run_chunked(world, c)
+            except Exception as exc:  # noqa: BLE001 - one failed condition must not cost the card its other ones
+                print(f"[eval_j1] FAILED {arm}:{seed} {c.name}: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                continue
             rec = save(out, c, S, U, logs, chunk, time.time() - t0)
             print(f"[eval_j1] {arm}:{seed} {c.name} lifted {rec['lifted']}/20 held {rec['held']}/20 "
                   f"gpu {rec['gpu_s']} s chunk {chunk}", flush=True)

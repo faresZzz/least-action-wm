@@ -984,3 +984,8 @@ Contrôle : la boucle, appliquée à l'oracle, refait `closed_loop.run` à l'ide
   (modèle non entraîné, perte la plus basse) servait de référence à R1 → retirée partout (`trained_val_losses`) ;
   instance autodétruite comptée en échec ; deux cartes sur la même offre. Évaluation sur 5090 : le jeu de données
   n'était pas au bon endroit (déplacé par vast_boot.sh) → corrigé, l'alerte « traceback » du tableau l'a vu en 2 min.
+- Essai de l'évaluation sur 5090 (18/11, 14 h 30–15 h 05, ≈ 0,25 $, points d'essai de 4 petites époques) : CEM de
+  LeHami H = 81 sur b3f 515 s (devis ≈ 490 s) ; GD budget 4 : 800 lignes manquent de mémoire même sur 32 Go (cuBLAS
+  ALLOC_FAILED, non attrapé) → découpage fixe de 5 épisodes pour GD budget 4 à H ≥ 42, le même pour les trois modèles
+  (`chunk_for`), erreurs cuBLAS/cuDNN reconnues, une condition en échec n'arrête plus les autres (ligne FAILED, alerte
+  du tableau). Refait : GD budget 4 H 42/81 sur b3f et a0q, 4/4 conditions, b3f H 81 en 183 s. **Évaluation validée.**

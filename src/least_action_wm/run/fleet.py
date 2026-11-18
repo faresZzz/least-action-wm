@@ -117,10 +117,12 @@ def eval_rows(cards, logs, per_model):
     for i, models in enumerate(cards):
         text = logs.get(i, "")
         lines = [ln for ln in text.splitlines() if ln.startswith(EVAL_LINE)]
-        crashed = "Traceback (most recent call last)" in text
+        failed = [ln for ln in lines if ln.startswith(EVAL_LINE + "FAILED")]
+        crashed = "Traceback (most recent call last)" in text or bool(failed)
         rows.append({"card": i, "models": ",".join(models), "done": len(lines), "total": per_model * len(models),
                      "last": lines[-1][len(EVAL_LINE):] if lines else "",
-                     "verdict": "alert" if crashed else "ok", "reason": "traceback in eval.log" if crashed else ""})
+                     "verdict": "alert" if crashed else "ok",
+                     "reason": (f"{len(failed)} condition(s) failed" if failed else "traceback in eval.log") if crashed else ""})
     return rows
 
 
