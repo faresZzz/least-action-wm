@@ -989,3 +989,60 @@ Contrôle : la boucle, appliquée à l'oracle, refait `closed_loop.run` à l'ide
   ALLOC_FAILED, non attrapé) → découpage fixe de 5 épisodes pour GD budget 4 à H ≥ 42, le même pour les trois modèles
   (`chunk_for`), erreurs cuBLAS/cuDNN reconnues, une condition en échec n'arrête plus les autres (ligne FAILED, alerte
   du tableau). Refait : GD budget 4 H 42/81 sur b3f et a0q, 4/4 conditions, b3f H 81 en 183 s. **Évaluation validée.**
+
+## 2026-11-18 — analyse de J1 : règles de lecture écrites AVANT de regarder les chiffres (fil d'analyse, 22 h)
+
+Au moment d'écrire ces lignes, seuls des comptes ont été vérifiés : 600 conditions rassemblées des 4 cartes dans
+`runs/j1_eval/eval_j1/` (40 par modèle, aucun doublon, aucun « FAILED » dans les 4 `eval.log`, découpage de 5 sur les 30
+conditions GD budget 4 à H ≥ 42 et nulle part ailleurs), et les 15 points vont bien à 35 époques (carte 2 relancée à la
+main : `metrics.csv` de ses 5 runs jusqu'à l'époque d'indice 34 ; `best.ckpt` = meilleure validation, époques 29 à 34).
+Une seule ligne de résultat a été vue en vérifiant le format (b3f graine 0, GD H = 9, λ = 0 : 0 levé). Aucun autre
+compte de succès n'a été lu. Statistiques partout : valeur de chaque graine, moyenne et intervalle de Student à 95 % sur
+les différences appariées par graine (t = 2,776 à 4 degrés), aucun test présenté comme décisif.
+
+- **R0, mesures par épisode.** `metrics.episode.measure` sur chaque épisode (S depuis la première décision, 150 images) :
+  levé, tenu, temps d'arrivée, effort jusqu'à la boîte, part de puissance positive, demi-oscillations, mode d'échec,
+  part de l'énergie du sommet.
+- **R1, porte de J1.** Grille principale (480 : GD, CEM au même budget, CEM de LeHami, GRASP au budget de base ;
+  H 9/21/42/81 ; λ 0/0,1). Pour chaque condition, moyenne sur les 5 graines du nombre d'épisodes « tenus » sur 20. La
+  porte est franchie si au moins un couple (bras appris × planificateur) a une condition à 5 ou plus. On rapporte aussi
+  le nombre de graines à 5 ou plus seules, et que le maximum sur 8 conditions par couple est un choix optimiste. Les
+  niveaux de budget ¼ et 4 sont rapportés à côté ; s'ils sont les seuls à passer 5, c'est noté et la question revient à
+  Captain. La porte est un seuil de pilotage : le passage à J2 reste la décision de Captain.
+- **R2, planchers.** Couple nul et couples au hasard uniformes par blocs (fonction `floors` de la tâche 6, graine 2,
+  plus 10 tirages au hasard, graines 2 à 11, en moyenne), mêmes 20 départs et mêmes 5 images libres. Ils ne dépendent ni
+  du modèle, ni du planificateur, ni de H, ni de λ : la même valeur vaut pour chaque condition.
+- **R3, oracle.** Les 40 conditions par la même boucle (`eval_j1.run_chunked` avec `OracleWorld`, mêmes découpages),
+  sur le Mac. Plafond rapporté à côté, jamais un résultat.
+- **R4, affirmation 1.** Niveau « tenu », H = 81, budget de base, λ = 0,1. Le λ du chiffre de tête n'est pas écrit
+  au protocole : **réglé par précédent** (tous les réglages gelés aux tâches 6 à 9 l'ont été à λ = 0,1, et la décision
+  de Captain du 18/11, 13 h 55, met les niveaux de budget à λ = 0,1) ; λ = 0 est rapporté à côté. Pour la graine s :
+  D_s = [tenu(a0q_s, GD) − tenu(b0s_s, GD)] − [tenu(a0q_s, CEM) − tenu(b0s_s, CEM)]. À côté : l'écart sous GD seul et
+  sous CEM seul, aux 4 horizons (rivale « le court suffit » : écart sous GD déjà présent à 9 ou 21), sous GRASP (rivale
+  « relaxation ») et sous le CEM de LeHami ; b3f à la place de b0s ; le niveau « levé ». Lecture écrite d'avance, qui ne
+  fait pas verdict : « favorable à la mémoire » si l'intervalle de D à 81 est tout entier au-dessus de 0 ; « précision
+  longue » si l'intervalle de l'écart sous CEM est tout entier au-dessus de 0 et celui de D contient 0 ; « le court
+  suffit » si l'intervalle de l'écart sous GD à 9 ou à 21 est tout entier au-dessus de 0. **Non lisible** si les 20
+  cases (2 bras × 2 planificateurs × 5 graines) à H = 81, λ = 0,1 ne tiennent aucun épisode.
+- **R5, affirmation 2.** H = 42, GD, budget de base, λ = 0,1. Pour la graine s, les départs levés par a0q_s et par
+  b0s_s. Pour chacun, rapport effort / optimum, l'optimum étant celui de la tâche 6 (`gap_to_optimum`) : CasADi, meilleur
+  de 5 départs d'IPOPT et des deux signes, même état après les 5 images libres, arrivée à l'image où l'épisode lève. Par
+  graine, médiane du rapport de chaque bras sur les départs communs ; d_s = log(médiane a0q / médiane b0s), intervalle
+  sur les graines qui ont au moins un départ commun, rendu en rapport. Moins de 3 graines utilisables : **non lisible**.
+  Rivale « le planificateur seul » lue par le même calcul sous CEM au même budget (H = 42, λ = 0,1). À côté : part de
+  puissance positive et demi-oscillations, contre celles de l'optimum ; b3f à la place de b0s. Un optimum qu'IPOPT ne
+  trouve pas est compté et écarté.
+- **R6, plan d'analyse (JOURNAL, 17/11, 14 h 10).** Sonde procédure A refaite pour chacun des 15 modèles sur le jeu de
+  J1 (250 épisodes d'entraînement tirés graine 0, validation sur les épisodes de validation du découpage) ; règle de
+  lisibilité inchangée (angle < 0,1 rad, ω < 0,5 rad/s) ; un modèle illisible est rapporté et sorti de R6.
+  (a) **Fidélité le long du plan optimal**, H = 42, pour chaque modèle et chacun des 20 départs : plan optimal de la
+  vraie physique depuis l'état après les 5 images libres (le meilleur des deux signes, joué avec son signe), cosinus par
+  âge d'action, médiane par départ ; lue à côté des tenus sous GD à H = 42, λ = 0,1, modèle par modèle. Attendu écrit
+  d'avance, qui ne décide rien : LeHami reste bas (cos −0,95 en J0), LeWM près de 1.
+  (b) **Gramien à H = 81** : rapport de trace modèle / oracle, plan nul et plan au hasard (graine 0) de la tâche 7,
+  médiane sur les 20 départs (J0 : 0,47 pour LeHami, 1,4 pour LeWM).
+  (c) **Montée finale** : angle lu par la sonde à chaque image le long du même plan optimal, contre le vrai ; écart
+  maximal ramené dans (−π, π] et première image où il dépasse π/2. Elle est dite retrouvée pour un modèle si, en médiane
+  sur les départs, l'écart maximal dépasse π/2 et sa première image est 34 ou plus (les 8 dernières images sur 42).
+- **R7, ce que l'analyse ne change pas.** Aucun réglage gelé ne bouge. Les niveaux de budget (affirmation 4) sont
+  rapportés en succès selon les secondes de GPU, sans lecture : l'affirmation 4 est celle de J2.
