@@ -103,13 +103,15 @@ def test_search_query_keeps_cuda_cpu_memory_and_market_filters():
                 and q.get("cpu_ram") == {"gte": 48000} and q.get("gpu_ram") == {"gte": 12000}
                 and q.get("type") == "on-demand" and q.get("rentable") == {"eq": True}
                 and q.get("verified") == {"eq": True} and q.get("num_gpus") == {"eq": 1}
-                and q.get("reliability") == {"gte": .99} and q.get("inet_down") == {"gte": 1000}
-                and q.get("inet_up") == {"gte": 500}
+                and q.get("reliability") == {"gte": .99} and q.get("inet_down") == {"gte": 500}
+                and q.get("inet_up") == {"gte": 200}
+                and q.get("cpu_ghz") == {"gte": 4.0}
                 and q.get("direct_port_count") == {"gte": 1} and q.get("gpu_name") == {"in": ["RTX 3090"]})
     assert ok(v.search_query)
     assert not ok(lambda **kw: {k: val for k, val in v.search_query(**kw).items() if k != "cuda_max_good"})
     assert not ok(lambda **kw: dict(v.search_query(**kw), cpu_cores_effective={"gte": 1}))
     assert not ok(lambda **kw: dict(v.search_query(**kw), reliability={"gte": .98}))  # Captain's 99 %+ rule
+    assert not ok(lambda **kw: {k: x for k, x in v.search_query(**kw).items() if k != "cpu_ghz"})  # fast-core rule
 
 
 def test_worst_cost_includes_margin_without_doubling_traffic():
@@ -280,12 +282,26 @@ def test_onstart_fits_vast_limit_and_rebuilds_the_boot_script():
     boot = v.BOOT.read_bytes()
 
     def ok(onstart):
-        m = re.match(r"echo '([A-Za-z0-9+/=]+)' \| base64 -d \| gunzip > ", onstart)
+        m = re.search(r"echo '([A-Za-z0-9+/=]+)' \| base64 -d \| gunzip > ", onstart)
         return len(onstart) <= 4048 and m is not None and gzip.decompress(base64.b64decode(m.group(1))) == boot
 
     assert ok(launcher.create_body({"hours": 1}, 40, "t", 7200)["onstart"])
     plain = base64.b64encode(boot).decode()  # mutant: the first version, base64 without gzip (4862 characters)
     assert not ok(f"echo '{plain}' | base64 -d | gunzip > /tmp/sld_vast_boot.sh\nnohup bash x &\n")
+
+
+def test_onstart_installs_our_public_key_before_booting():
+    spec = importlib.util.spec_from_file_location("vast_launcher_key", ROOT / "scripts/vast_run.py")
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+    body = launcher.create_body({"hours": 1}, 40, "t", 7200, "ssh-ed25519 AAAA test")
+
+    def ok(b):
+        s = b["onstart"]
+        return (b["env"].get("SLD_SSH_PUB") == "ssh-ed25519 AAAA test" and "authorized_keys" in s
+                and s.index("authorized_keys") < s.index("nohup bash"))
+    assert ok(body)
+    assert not ok(dict(body, onstart=body["onstart"].split("\n", 1)[1]))  # mutant: relies on Vast alone (18/11)
 
 
 @pytest.mark.parametrize("retrieval_ok", [True, False])

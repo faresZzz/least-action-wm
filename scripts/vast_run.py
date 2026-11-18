@@ -37,18 +37,23 @@ def make_bundle(dest):
     return module.make_bundle(dest)
 
 
-def create_body(job, disk, label, hard):
+def create_body(job, disk, label, hard, ssh_pub=""):
     # PUT /asks/{id}/, env dict and SSH runtype verified in create__instance/get_runtype:
     # https://github.com/vast-ai/vast-python/blob/master/vast.py
     # gzip + base64: the API page caps onstart at 4048 characters, plain base64 was 4862.
     # https://docs.vast.ai/api-reference/serverless/start-deployment.md
     script = base64.b64encode(gzip.compress(v.BOOT.read_bytes(), mtime=0)).decode()
-    # Background boot: onstart must return so Vast can finish SSH setup.
-    onstart = (f"echo '{script}' | base64 -d | gunzip > /tmp/sld_vast_boot.sh\n"
+    # 18/11: a 4090 refused our key for 10 min ("Permission denied (publickey)", direct and proxy) although the
+    # account holds it: onstart now installs the public key itself (not a secret) before anything else.
+    onstart = ('mkdir -p /root/.ssh && chmod 700 /root/.ssh && [ -n "$SLD_SSH_PUB" ] && '
+               '(grep -qF "$SLD_SSH_PUB" /root/.ssh/authorized_keys 2>/dev/null || '
+               'echo "$SLD_SSH_PUB" >> /root/.ssh/authorized_keys); chmod 600 /root/.ssh/authorized_keys\n'
+               f"echo '{script}' | base64 -d | gunzip > /tmp/sld_vast_boot.sh\n"
                "nohup bash /tmp/sld_vast_boot.sh >/tmp/sld_vast_onstart.log 2>&1 </dev/null &\n")
     return {"client_id": "me", "image": v.IMAGE, "disk": disk, "label": label, "onstart": onstart,
             "runtype": "ssh_direc ssh_proxy", "cancel_unavail": True,
-            "env": {"SLD_JOB": json.dumps(job), "SLD_HARD_S": str(hard), "SLD_FETCH_WAIT_MIN": "30"}}
+            "env": {"SLD_JOB": json.dumps(job), "SLD_HARD_S": str(hard), "SLD_FETCH_WAIT_MIN": "30",
+                    "SLD_SSH_PUB": ssh_pub}}
 
 
 def check(key):
@@ -79,7 +84,7 @@ def launch(a, offers, job):
     bundle = make_bundle(out / "sld_bundle.tar.gz")
     # One hour total margin: up to 20min startup/SSH, 30min FETCHED, 10min delivery.
     hard = int((a.hours + 1) * 3600)
-    body = create_body(job, a.disk, label, hard)
+    body = create_body(job, a.disk, label, hard, public_key.read_text().strip())
     instance_id, fetched, delivered, started = None, False, False, time.monotonic()
 
     def listing(tag):
@@ -161,8 +166,8 @@ def launch(a, offers, job):
                     log(f"SSH {host}:{port} refusé : {err[-1][:160] if err else ready.returncode}")
                 if ssh:
                     break
-                if now - running_since > 600:
-                    raise RuntimeError("SSH indisponible 10 min après le démarrage")
+                if now - running_since > 300:  # the GPU is billed while we wait (18/11: 0.08 $ for nothing)
+                    raise RuntimeError("SSH indisponible 5 min après le démarrage")
             elif v.never_started(info.get("actual_status"), now - started):
                 raise RuntimeError("Instance jamais démarrée en 20 min")
             time.sleep(10)
@@ -235,6 +240,7 @@ def main():
     parser.add_argument("--ram", type=int, default=32)
     parser.add_argument("--gpu", nargs="+", default=["RTX 3090"], help='Noms Vast entre guillemets, ou séparés par virgule')
     parser.add_argument("--min-cuda", type=float, default=13.0)
+    parser.add_argument("--min-cpu-ghz", type=float, default=4.0, help="Fréquence max du CPU de l'hôte (cpu_ghz Vast)")
     parser.add_argument("--max-cost", type=float, default=.5, help="Plafond estimé en $, hypothèse 15 Go")
     parser.add_argument("--ssh-key", default="~/.ssh/vast_ed25519")
     a = parser.parse_args()
@@ -254,7 +260,7 @@ def main():
     if a.cmd == "go" and not (job["runs"] or a.bench):
         parser.error("go nécessite --runs ou --bench")
     names = [name.strip() for group in a.gpu for name in group.split(",") if name.strip()]
-    query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=names)
+    query = v.search_query(a.min_cuda, a.vcpu, a.ram, gpu_names=names, min_cpu_ghz=a.min_cpu_ghz)
     query["disk_space"] = {"gte": a.disk}
     offers = v.rank_offers(v.public_offers(query, v.read_key() if a.cmd == "go" else ""), a.disk, GB_MOVED,
                            a.hours, a.hours + 1)
@@ -264,7 +270,7 @@ def main():
         print(f"{offer['id']} {offer.get('gpu_name')} {offer.get('geolocation')} "
               f"reliability={offer.get('reliability')} CUDA={offer.get('cuda_max_good')} "
               f"down={offer.get('inet_down')} up={offer.get('inet_up')} Mb/s DLPerf={offer.get('dlperf', 0):.1f} "
-              f"CPU={offer.get('cpu_name')} x{offer.get('cpu_cores_effective', 0):.0f} RAM={offer.get('cpu_ram', 0) / 1000:.0f}Go "
+              f"CPU={offer.get('cpu_name')} {offer.get('cpu_ghz', 0):.2f}GHz x{offer.get('cpu_cores_effective', 0):.0f} RAM={offer.get('cpu_ram', 0) / 1000:.0f}Go "
               f"PCIe={offer.get('pcie_bw')}Go/s disque={offer.get('disk_bw', 0):.0f}Mo/s "
               f"durée={float(offer['duration']) / 3600:.1f} h "
               f"complet={v.full_cost_per_hour(offer, a.disk, GB_MOVED, a.hours):.4f} $/h "

@@ -84,14 +84,18 @@ def api(method: str, path: str, key: str, body: dict | None = None):
     return result
 
 
-def search_query(min_cuda=13.0, min_vcpu=16, min_ram_gb=32, min_vram_gb=8, gpu_names=None) -> dict:
+def search_query(min_cuda=13.0, min_vcpu=16, min_ram_gb=32, min_vram_gb=8, gpu_names=None, min_cpu_ghz=4.0) -> dict:
     # Fields, aliases and RAM x1000: https://github.com/vast-ai/vast-python/blob/master/vast.py
     query = {"num_gpus": {"eq": 1}, "rentable": {"eq": True}, "verified": {"eq": True},
              "external": {"eq": False}, "type": "on-demand", "reliability": {"gte": 0.99},
-             # Captain 17/11: only hosts with 99 %+ uptime and fast links both ways.
-             "inet_down": {"gte": 1000}, "inet_up": {"gte": 500}, "direct_port_count": {"gte": 1},
+             # Captain 17/11: only hosts with 99 %+ uptime. Network lowered on 18/11 (his OK): the 4.5 GB environment
+             # takes ~70 s at 500 Mb/s against ~25 s at 1.6 Gb/s, not worth the dearer hosts.
+             "inet_down": {"gte": 500}, "inet_up": {"gte": 200}, "direct_port_count": {"gte": 1},
              "cuda_max_good": {"gte": min_cuda}, "cpu_cores_effective": {"gte": min_vcpu},
-             "cpu_ram": {"gte": min_ram_gb * 1000}, "gpu_ram": {"gte": min_vram_gb * 1000}}
+             "cpu_ram": {"gte": min_ram_gb * 1000}, "gpu_ram": {"gte": min_vram_gb * 1000},
+             # Captain 18/11: fast cores. Alone, a 4090 on a 2.25 GHz EPYC did 5.4 steps/s with its GPU 16 % busy,
+             # a 3090 on a ~4.8 GHz Ryzen 8.8 steps/s: the training loop seems to wait on one CPU core.
+             "cpu_ghz": {"gte": min_cpu_ghz}}
     if gpu_names:
         query["gpu_name"] = {"in": list(gpu_names)}
     return query
