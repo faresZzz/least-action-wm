@@ -1046,3 +1046,24 @@ les différences appariées par graine (t = 2,776 à 4 degrés), aucun test pré
   sur les départs, l'écart maximal dépasse π/2 et sa première image est 34 ou plus (les 8 dernières images sur 42).
 - **R7, ce que l'analyse ne change pas.** Aucun réglage gelé ne bouge. Les niveaux de budget (affirmation 4) sont
   rapportés en succès selon les secondes de GPU, sans lecture : l'affirmation 4 est celle de J2.
+
+## 2026-11-19 — analyse de J1 : résultats (règles du 18/11, commit 592d6bd)
+
+Rapport : `reports/j1_analyse.md` (13 constats, 4 ouverts) ; tableaux `reports/j1_analyse/tables.md` ; chiffres
+`runs/j1_analyse/summary.json`. Calculs sur le Mac (oracle 40 conditions, 15 sondes ≈ 25 min chacune en 3 processus,
+optima CasADi en cache), aucune dépense. Lectures testées dans les deux sens (`tests/test_j1.py`).
+- **R1, porte : franchie**, par les LeWM seulement : b3f × gradient (16,0 à H = 81, λ = 0 ; 5/5 graines), b3f × GRASP
+  (7,8), b0s × gradient (6,8, λ = 0,1), b0s × CEM de LeHami (6,2). LeHami : 0 tenu au budget de base (2 sur 4 000 en
+  tout, budget ¼). Le passage à J2 revient à Captain.
+- **R2, planchers** : couple nul 0 ; hasard 0,1 tenu et 0,6 levé sur 20. **R3, oracle** : 20/20 à H 42 et 81, 0 à 9.
+- **R4, affirmation 1** : lisible selon la règle, D(81, λ = 0,1, b0s) = −3,6 [−5,0 ; −2,2] ; aucun mot écrit d'avance
+  ne s'applique ; dégénéré (LeHami à 0 sous les deux planificateurs, D = avantage du gradient pour b0s).
+- **R5, affirmation 2** : non lisible (2 graines avec départ commun). À côté : LeHami 21,5 × l'optimum (8 levés),
+  b0s 2,2, b3f 1,9.
+- **R6** : 15 sondes lisibles. (a) fidélité médiane LeHami −0,10 à +0,03, LeWM 0,98 à 1,00 (attendu retrouvé) ;
+  (b) gramien H = 81 / oracle : LeHami 1,6 × 10³ à 3,3 × 10⁶, b0s 1,3 à 4,5, b3f 1,0 à 1,4 ; (c) montée finale non
+  retrouvée selon la règle : LeHami décroche plus tôt (π/2 passé en médiane aux images 19,5 à 33, écart 0,46 rad dès
+  l'image 12).
+- **Ouverts** : décision de J2 (Captain, recommandation : pas de J2 avant diagnostic) ; diagnostic gratuit de la
+  divergence de LeHami ; déroulé supervisé 8 → 16/32 « à évaluer » (condition du 17/11 remplie, dépense) ;
+  affirmation 2.
