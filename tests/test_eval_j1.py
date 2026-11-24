@@ -181,3 +181,82 @@ def test_out_of_memory_covers_cublas_and_chunks_are_fixed_per_condition():
                 and chunk(ev.Condition("b3f", 0, "cem_lehami", "1", 81, 0.1)) == 20)
     assert ok(ev.out_of_memory, ev.chunk_for)
     assert not ok(lambda e: isinstance(e, torch.OutOfMemoryError), ev.chunk_for)  # mutant: the 18/11 crash again
+
+
+# ---- J1-bis: sigma features drawn at each training episode's own length and mass ----
+class CellModel:
+    """Encodes a frame sequence as (angle, L * m): the features show which pendulum was drawn."""
+    n_frames, window = 2, 1
+
+    def encode(self, thetas, L=1.0, m=1.0):
+        th = torch.as_tensor(np.asarray(thetas), dtype=torch.float64)
+        return torch.stack([th, torch.full_like(th, L * m)], 1)
+
+    def states_at(self, lat, j):
+        return lat[torch.as_tensor(j)]
+
+    def features(self, x):
+        return x
+
+
+def drawn_cells(train_features_fn, data, split):
+    return set(np.round(train_features_fn(data, split, n_ep=6, per_ep=2)(CellModel())[:, 1].numpy(), 4))
+
+
+def test_sigma_features_use_each_episodes_pendulum(tmp_path):
+    import inspect
+    import json as js
+
+    from least_action_wm.data.make_dataset import generate
+    from least_action_wm.run import eval_j1 as ev
+
+    data, split = tmp_path / "v.h5", tmp_path / "split.json"
+    generate(data, lengths=(0.7, 1.4), masses=(0.5, 2.0), n_per_cell=2, u_max_rel=12 / 9.81)
+    split.write_text(js.dumps({"train_episode_indices": list(range(8))}))
+    every = {round(L * m, 4) for L in (0.7, 1.4) for m in (0.5, 2.0)}
+    assert drawn_cells(ev.train_features, data, split) <= every and len(drawn_cells(ev.train_features, data, split)) > 1
+    # negative: the J1 version, which draws every episode at L = m = 1, must be caught
+    src = inspect.getsource(ev.train_features).replace("m.encode(s[:, 0], float(L[e]), float(mass[e]))", "m.encode(s[:, 0])")
+    ns = dict(vars(ev))
+    exec(src, ns)
+    assert drawn_cells(ns["train_features"], data, split) == {1.0}
+
+
+def test_j1bis_eval_reads_its_own_set_split_and_scale(tmp_path):
+    """V/VK and their twin: sigma from the varied set and its split, drawn at L_max = 1.4, on the card and on the way
+    there (fleet -> launcher -> job). A launcher that drops any of the three would evaluate them as J1 models."""
+    import argparse
+    import importlib.util
+
+    from least_action_wm.run import vast_job as vj
+    from least_action_wm.run.pod_job import Job
+    root = Path(vj.__file__).resolve().parents[3]
+    boot = (root / "scripts" / "vast_boot.sh").read_text()
+    split = "split_weak_pendulum_varie_episode_srnn_K80_val.15_seed42.json"
+    job = Job(runs=[], eval={"models": "a0q:0", "data": "weak_pendulum_varie.h5", "split": split, "l_max": 1.4})
+    spec = importlib.util.spec_from_file_location("vast_fleet", root / "scripts" / "vast_fleet.py")
+    fl = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fl)
+    a = argparse.Namespace(gpu="RTX 5090", ckpts=str(tmp_path), levels_lam="0.1", hours=2.0, budget=1.0, cards=1,
+                           max_cost_card=None, only="", data="weak_pendulum_varie.h5", split=split, l_max=1.4)
+
+    def ok(job_cmd, fleet_cmd):
+        c, f = job_cmd(job, tmp_path), fleet_cmd(a, "x", ["a0q:0"])
+        arg = lambda cmd, k: cmd[cmd.index(k) + 1]  # noqa: E731
+        return (arg(c, "--data") == str(tmp_path / "datasets" / "weak_pendulum_varie.h5")
+                and arg(c, "--split") == str(root / "configs" / split) and float(arg(c, "--l-max")) == 1.4
+                and (root / "configs" / split).is_file() and "weak_pendulum*.h5" in boot
+                and arg(f, "--eval-data") == "weak_pendulum_varie.h5" and arg(f, "--eval-split") == split
+                and float(arg(f, "--eval-l-max")) == 1.4)
+
+    def j1_job(j, home):  # mutant: the J1 command, blind to the job's data, split and scale
+        c = vj.eval_command(Job(runs=[], eval={"models": "a0q:0"}), home)
+        return c
+
+    def drops_scale(a, fleet_id, models, skip=()):  # mutant: the fleet forgets --eval-l-max
+        c = fl.eval_command(a, fleet_id, models, skip)
+        i = c.index("--eval-l-max")
+        return c[:i] + c[i + 2:] + ["--eval-l-max", "1.0"]
+    assert ok(vj.eval_command, fl.eval_command)
+    assert not ok(j1_job, fl.eval_command)
+    assert not ok(vj.eval_command, drops_scale)

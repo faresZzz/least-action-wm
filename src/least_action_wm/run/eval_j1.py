@@ -285,30 +285,33 @@ def done(out: Path, c: Condition) -> bool:
     return (out / f"{c.arm}_s{c.seed}" / f"{c.name}.npz").exists()
 
 
-def load_model(ckpts: Path, arm: str, seed: int, device: str, sigma_feats):
-    """The run's best.ckpt, with sigma fitted on the training instants (task 7 rule, J1 training split)."""
+def load_model(ckpts: Path, arm: str, seed: int, device: str, sigma_feats, L_max=1.0):
+    """The run's best.ckpt, with sigma fitted on the training instants (task 7 rule, the model's training split).
+    L_max: the rod length drawn full size in the model's training images (J1: 1 m; J1-bis varied set: 1.4 m)."""
     from least_action_wm.models.dynamics import LatentModel
 
-    m = LatentModel.from_checkpoint(ckpts / f"{arm}_s{seed}" / "best.ckpt", device)
+    m = LatentModel.from_checkpoint(ckpts / f"{arm}_s{seed}" / "best.ckpt", device, L_max=L_max)
     m.fit_sigma(sigma_feats(m))
     m.sigma = m.sigma.to(device)
     return m
 
 
 def train_features(data: Path, split: Path, n_ep=100, per_ep=20, seed=0):
-    """Cost features of 2 000 training instants (scripts/j0_close.train_instants, weak pendulum: L = m = 1)."""
+    """Cost features of 2 000 training instants (scripts/j0_close.train_instants), each episode drawn at its own
+    length and mass (weak pendulum: all L = m = 1; J1-bis varied set: 9 pendulums)."""
     import h5py
 
     train = np.array(json.loads(split.read_text())["train_episode_indices"])
     with h5py.File(data) as f:
         off, ln, st = f["ep_offset"][:], f["ep_len"][:], f["state"][:]
+        L, mass = f["length"][:], f["mass"][:]
 
     def feats(m):
         rng = np.random.default_rng(seed)
         F = []
         for e in rng.choice(train, n_ep, replace=False):
             s = st[off[e]:off[e] + ln[e]].astype(np.float64)
-            lat = m.encode(s[:, 0])
+            lat = m.encode(s[:, 0], float(L[e]), float(mass[e]))
             j = rng.choice(np.arange(m.n_frames - m.window, len(lat)), per_ep, replace=False)
             F.append(m.features(m.states_at(lat, j)))
         return torch.cat(F)
@@ -323,6 +326,7 @@ def main():
     ap.add_argument("--data", default="data/weak_pendulum.h5")
     ap.add_argument("--split", default="configs/split_weak_pendulum_episode_srnn_K80_val.15_seed42.json")
     ap.add_argument("--levels-lam", default="0.1", help="effort weights of the budget levels ¼ and 4")
+    ap.add_argument("--l-max", type=float, default=1.0, help="rod drawn full size in training (J1-bis V/VK: 1.4)")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--only", default="", help="comma list of condition names (trial)")
     a = ap.parse_args()
@@ -336,7 +340,7 @@ def main():
                 and (not a.only or c.name in a.only.split(","))]
         if not todo:
             continue
-        world = ModelWorld(load_model(Path(a.ckpts), arm, int(seed), a.device, feats))
+        world = ModelWorld(load_model(Path(a.ckpts), arm, int(seed), a.device, feats, a.l_max))
         for c in todo:
             t0 = time.time()
             try:

@@ -39,9 +39,10 @@ def end_instance(action):
 def eval_command(job, home: Path) -> list[str]:
     e = job.eval
     cmd = [sys.executable, "-m", "least_action_wm.run.eval_j1", "--ckpts", str(ROOT / "eval_ckpts"),
-           "--out", str(home / "eval_j1"), "--models", e["models"], "--data", str(home / "datasets" / "weak_pendulum.h5"),  # moved there by vast_boot.sh
-           "--split", str(ROOT / "configs" / "split_weak_pendulum_episode_srnn_K80_val.15_seed42.json"),
-           "--levels-lam", str(e.get("levels_lam", "0.1"))]
+           "--out", str(home / "eval_j1"), "--models", e["models"],
+           "--data", str(home / "datasets" / e.get("data", "weak_pendulum.h5")),  # moved there by vast_boot.sh
+           "--split", str(ROOT / "configs" / e.get("split", "split_weak_pendulum_episode_srnn_K80_val.15_seed42.json")),
+           "--levels-lam", str(e.get("levels_lam", "0.1")), "--l-max", str(e.get("l_max", 1.0))]
     return cmd + (["--only", e["only"]] if e.get("only") else [])
 
 

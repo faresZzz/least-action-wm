@@ -169,3 +169,4 @@ def test_jb_models_load_from_their_stage_at_their_scale():
     assert jb_table_ok(jb)
     assert not jb_table_ok(dict(jb, V=("J1b", "a0q", 1.0))), "V drawn at the weak pendulum's scale"
     assert not jb_table_ok(dict(jb, K=("J1b", "a0qK", 1.4))), "K read from VK's checkpoints"
+    assert not jb_table_ok(dict(jb, B=("J1b", "b0s", 1.0))), "the twin drawn at the weak pendulum's scale"

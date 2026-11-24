@@ -1202,3 +1202,40 @@ parti après V+VK. Machines rendues (`check` vide), modèles dans `runs/vast/j1b
 croissance par pas est faible (1,01 à 1,02 contre 1,26 pour a0q de J1) : V est stable sans être « mécanique ».
 **Rappel** : la porte est nécessaire, pas suffisante ; ses seuils ont été posés après J1. L'évaluation payante en
 boucle fermée d'un bras qui passe est une nouvelle décision de Captain (jumeau b0s sur le même jeu d'abord, pour V et VK).
+
+## 2026-11-24 — évaluation en boucle fermée des bras J1-bis : règles écrites AVANT tout entraînement ou chiffre
+
+Accord de Captain (24/11, 12 h 52 : « oui vas y continue on va au bout des choses ») pour la page, le commit et la
+préparation ; le montant de l'étape payante attend son « oui » explicite. Rien n'est mesuré à l'heure où ceci est écrit.
+**Question.** Un LeHami qui passe la porte gratuite tient-il le pendule faible, et fait-il mieux que son jumeau LeWM
+entraîné sur les mêmes images ?
+**Modèles.** V, K, VK (3 graines chacun, déjà entraînés) et **B** = b0s (LeWM, configuration de LeHami telle quelle)
+entraîné sur le jeu varié, graines 0-2, 35 époques, même lanceur (`--stage J1b`). Jumeaux : V ↔ B, VK ↔ B (même jeu),
+K ↔ b0s de J1 graines 0-2 (même jeu, déjà évalués en J1 : leurs conditions sont reprises telles quelles, le code de
+l'évaluation n'a changé que pour les jeux à plusieurs pendules — identique quand L = m = 1, vérifié par le test).
+**Porte d'abord.** B passe la porte gratuite sur le Mac avant toute évaluation payante. Si B est arrêté, rien n'est
+évalué et la question revient à Captain (sans jumeau, V et VK ne se lisent pas).
+**Évaluation.** `eval_j1` inchangé (40 conditions par modèle, 20 départs, pendule de 1 kg et 1 m, boucle fermée depuis
+les images), σ pris dans le jeu d'entraînement du modèle, chaque épisode à sa longueur et sa masse ; rendu à L_max = 1,4
+pour V, VK et B, 1,0 pour K. Cartes 5090 comme J1. Graine du modèle = graine de la paire. Les 4 bras du lot sont
+évalués, y compris VK (porte passée ; coût ≈ 0,15 $ par LeHami).
+**Lecture** (mêmes règles que J1, R0 à R5 du 18/11, avec 3 graines : intervalle de Student à 95 %, t = 4,303 à 2 degrés) :
+- **E1, « planifie ».** Comme R1 : moyenne sur les 3 graines des épisodes tenus sur 20, grille principale (GD, CEM au même
+  budget, CEM de LeHami, GRASP ; H 9/21/42/81 ; λ 0/0,1). Un bras « planifie » si au moins une condition atteint 5. On
+  rapporte aussi le nombre de graines à 5 ou plus, et que le maximum sur 8 conditions est un choix optimiste.
+- **E2, contre le jumeau.** H = 81, GD, budget de base, λ = 0,1 : d_s = tenu(bras_s) − tenu(jumeau_s), moyenne et
+  intervalle. Aux 4 horizons et sous les 4 planificateurs à côté. « Mieux que le jumeau » si l'intervalle à 81 est tout
+  entier au-dessus de 0 ; « moins bien » s'il est tout entier en dessous ; sinon « pas d'écart lisible ».
+- **E3, affirmation 1** (mémoire) : formule de R4 avec le jumeau à la place de b0s. Non lisible si les 12 cases
+  (2 modèles × 2 planificateurs × 3 graines) à H = 81, λ = 0,1 ne tiennent aucun épisode.
+- **E4, affirmation 2** (moindre action) : formule de R5 (H = 42, GD, départs levés par le bras et son jumeau, effort ÷
+  optimum). Il faut les 3 graines utilisables, sinon non lisible.
+**Prédictions, chacune réfutable :**
+- P1 : V « planifie » (E1). Raison : à la porte, V ressemble à a0q de J0 (un pas 0,02-0,05, étirement < 0,01). Réfutée
+  si aucune condition n'atteint 5.
+- P2 : K et VK sont en dessous de V sous GD à H = 81 (moyenne sur les graines), leur erreur à un pas étant 3 à 8 fois
+  plus grande. Rapportée sans seuil.
+- Pas de prédiction de signe pour E2, E3, E4 : c'est la question.
+**Budget.** Jumeaux ≈ 0,6 $ (1 carte 5070 Ti, R1-R3), évaluation ≈ 3 $ (cartes 5090) ; total ≈ 3,6 $, plafond proposé
+5 $, STOP_ALL au plafond. Le lanceur refuse deux flottes à la fois : jumeaux, puis évaluation du jeu varié (V, VK, B ;
+L_max 1,4), puis celle de K (L_max 1,0).

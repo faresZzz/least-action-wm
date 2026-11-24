@@ -62,7 +62,8 @@ SPLIT = ROOT / "configs" / "split_weak_pendulum_episode_srnn_K80_val.15_seed42.j
 PLANS = ROOT / "runs" / "j1_analyse" / "probes" / "optimal_plans_H42.npz"
 # J1-bis: arm -> (training stage, LeHami arm, L_max of the drawing); checkpoints as `vast_fleet.py collect` lays them,
 # one folder per stage: runs/vast/j1bis/<stage>/<LeHami arm>_s<seed>/best.ckpt
-JB = {"V": ("J1b", "a0q", 1.4), "K": ("J1", "a0qK", 1.0), "VK": ("J1b", "a0qK", 1.4)}
+JB = {"V": ("J1b", "a0q", 1.4), "K": ("J1", "a0qK", 1.0), "VK": ("J1b", "a0qK", 1.4),
+      "B": ("J1b", "b0s", 1.4)}  # B: LeWM twin of V and VK on the varied set (24/11)
 JB_POINTS = ROOT / "runs" / "vast" / "j1bis"
 DATA_V = ROOT / "data" / "weak_pendulum_varie.h5"
 SPLIT_V = ROOT / "configs" / "split_weak_pendulum_varie_episode_srnn_K80_val.15_seed42.json"

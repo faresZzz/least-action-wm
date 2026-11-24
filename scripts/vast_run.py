@@ -304,6 +304,9 @@ def main():
     parser.add_argument("--eval-ckpts", default="", help="local folder of <arm>_s<seed>/{best.ckpt,config.yaml}")
     parser.add_argument("--eval-levels-lam", default="0.1")
     parser.add_argument("--eval-only", default="", help="condition names, comma separated (trial)")
+    parser.add_argument("--eval-data", default="weak_pendulum.h5", help="training set of the models (sigma features)")
+    parser.add_argument("--eval-split", default="split_weak_pendulum_episode_srnn_K80_val.15_seed42.json")
+    parser.add_argument("--eval-l-max", type=float, default=1.0, help="J1-bis V/VK and their twin: 1.4")
     parser.add_argument("--devis", default="", help="ks:reps, e.g. 1,4:2 (planners' timings, run/devis_k.py)")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--hours", type=float, default=2)
@@ -337,7 +340,8 @@ def main():
     if a.eval_models:
         if not a.eval_ckpts:
             parser.error("--eval-models nécessite --eval-ckpts")
-        job["eval"] = {"models": a.eval_models, "levels_lam": a.eval_levels_lam, "only": a.eval_only}
+        job["eval"] = {"models": a.eval_models, "levels_lam": a.eval_levels_lam, "only": a.eval_only,
+                       "data": a.eval_data, "split": a.eval_split, "l_max": a.eval_l_max}
     if a.devis:
         ks, reps = a.devis.split(":")
         job["devis"] = {"ks": [int(k) for k in ks.split(",")], "reps": int(reps)}

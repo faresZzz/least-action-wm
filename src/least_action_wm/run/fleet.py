@@ -108,7 +108,7 @@ def tableau(rows, instances, now, budget, *, alerts=(), relaunch=()):
 
 
 # ---- J1's evaluation on several cards ----
-EVAL_HOURS = {"a0q": 0.25, "b0s": 1.12, "b3f": 1.21}  # L40S hours of one model's 40 conditions (devis, 17/11)
+EVAL_HOURS = {"a0q": 0.25, "b0s": 1.12, "b3f": 1.21, "a0qK": 0.25}  # L40S hours of one model's 40 conditions (devis, 17/11)
 EVAL_LINE = "[eval_j1] "
 
 

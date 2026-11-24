@@ -180,6 +180,9 @@ def eval_command(a, fleet_id, models, skip=()):
                "--vcpu", "8", "--ram", "32"]
     if a.only:
         command += ["--eval-only", a.only]
+    command += ["--eval-data", getattr(a, "data", "weak_pendulum.h5"),
+                "--eval-split", getattr(a, "split", "split_weak_pendulum_episode_srnn_K80_val.15_seed42.json"),
+                "--eval-l-max", str(getattr(a, "l_max", 1.0))]
     if skip:
         command += ["--skip-offer", *map(str, sorted(set(skip)))]
     return command
@@ -326,6 +329,9 @@ def main():
     ev.add_argument("--budget", type=float, required=True)
     ev.add_argument("--levels-lam", default="0.1")
     ev.add_argument("--only", default="")
+    ev.add_argument("--data", default="weak_pendulum.h5", help="training set of the models (J1-bis: weak_pendulum_varie.h5)")
+    ev.add_argument("--split", default="split_weak_pendulum_episode_srnn_K80_val.15_seed42.json")
+    ev.add_argument("--l-max", type=float, default=1.0, help="rod drawn full size in training (J1-bis V/VK: 1.4)")
     ev.add_argument("--dry-run", action="store_true")
     ev.add_argument("--max-cost-card", type=float, default=None, help="worst case accepted per card (default budget / cards)")
     col = commands.add_parser("collect")

@@ -80,6 +80,7 @@ J1BIS = {  # J1-bis (JOURNAL 23/11): arm -> its 3 runs; K keeps J1's data
     "V": [Run("J1b", "a0q", s) for s in range(3)],
     "K": [Run("J1", "a0qK", s) for s in range(3)],
     "VK": [Run("J1b", "a0qK", s) for s in range(3)],
+    "B": [Run("J1b", "b0s", s) for s in range(3)],  # twin of V and VK on the varied set (24/11); K's twin = b0s of J1
 }
 
 
