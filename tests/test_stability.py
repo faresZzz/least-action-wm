@@ -170,3 +170,29 @@ def test_jb_models_load_from_their_stage_at_their_scale():
     assert not jb_table_ok(dict(jb, V=("J1b", "a0q", 1.0))), "V drawn at the weak pendulum's scale"
     assert not jb_table_ok(dict(jb, K=("J1b", "a0qK", 1.4))), "K read from VK's checkpoints"
     assert not jb_table_ok(dict(jb, B=("J1b", "b0s", 1.0))), "the twin drawn at the weak pendulum's scale"
+
+
+def j1bis_analyse_script():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "scripts" / "j1bis_analyse.py"
+    spec = importlib.util.spec_from_file_location("j1bis_analyse", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_j1bis_analysis_reads_each_arm_against_its_own_twin():
+    from least_action_wm.run.train import J1BIS
+    m = j1bis_analyse_script()
+    assert m.pairs_ok(m.SRC, m.TWIN, J1BIS)
+    # negatives: K against the varied-set twin, VK read from J1's evaluation, V against another LeHami
+    assert not m.pairs_ok(m.SRC, {**m.TWIN, "K": "B"}, J1BIS)
+    assert not m.pairs_ok({**m.SRC, "VK": ("runs/j1bis_eval/J1/eval_j1", "a0qK")}, m.TWIN, J1BIS)
+    assert not m.pairs_ok(m.SRC, {**m.TWIN, "V": "VK"}, J1BIS)
+    # the K -> B negative is caught by the stage clause: a mutant without it lets the wrong twin through
+    import inspect
+    src = inspect.getsource(m.pairs_ok).replace("and stage(t) == stage(a)", "").replace("def pairs_ok", "def mutant")
+    ns = dict(vars(m))
+    exec(src, ns)
+    assert ns["mutant"](m.SRC, {**m.TWIN, "K": "B"}, J1BIS)

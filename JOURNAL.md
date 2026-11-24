@@ -1239,3 +1239,33 @@ pour V, VK et B, 1,0 pour K. Cartes 5090 comme J1. Graine du modèle = graine de
 **Budget.** Jumeaux ≈ 0,6 $ (1 carte 5070 Ti, R1-R3), évaluation ≈ 3 $ (cartes 5090) ; total ≈ 3,6 $, plafond proposé
 5 $, STOP_ALL au plafond. Le lanceur refuse deux flottes à la fois : jumeaux, puis évaluation du jeu varié (V, VK, B ;
 L_max 1,4), puis celle de K (L_max 1,0).
+
+## 2026-11-24 (soir) — évaluation en boucle fermée des bras J1-bis : résultats (règles E1-E4, P1-P2 écrites avant)
+
+Accord de Captain dans le fil (24/11, après-midi : « oui vas y tu peux lancer les tests sur vast.ai », plafond 5 $).
+Dépense : jumeaux 0,48 $, évaluation 2,86 $ (4 flottes de cartes 5090), total **3,34 $**. Une carte a été rendue sans
+travail (hôte qui refusait la clé SSH). Machines rendues après chaque flotte (`vast_run.py check` : `[]`).
+Tableaux : `reports/j1bis_analyse/tables.md` (script `scripts/j1bis_analyse.py`, appariement bras ↔ jumeau testé dans
+les deux sens). Données : `runs/j1bis_eval/{J1b,J1}/eval_j1`, jumeau de K = b0s de J1 graines 0-2 (`runs/j1_eval`).
+
+**Totaux sur les 3 graines (40 conditions × 20 départs × 3 = 2 400 épisodes par bras), montés / gardés :**
+V 9 / 0 ; VK 45 / 5 ; B 679 / 141 ; K 318 / 20 ; b0s de J1 (graines 0-2) 323 / 144.
+Plancher R2 (couples au hasard, J1) : 0,6 monté et 0,1 gardé sur 20 ; V monte moins souvent qu'un couple au hasard
+(0,075 sur 20).
+
+**Lecture :**
+- **E1.** Aucun bras de J1-bis ne « planifie » : meilleure condition V 0,00, VK 0,33, K 0,67, et le jumeau B 3,00
+  (GD, H = 42). Seul b0s de J1 atteint 5 (5,33, GD, H = 81, λ = 0,1). **P1 réfutée** (V : aucun épisode gardé sur 2 400).
+- **E2.** V contre B et VK contre B : **pas d'écart lisible** à H = 81 (−0,7 [−2,1 ; +0,8] tous deux), parce que B
+  lui-même est presque au plancher à H = 81 (0,67). Le jeu varié rend la comparaison aveugle : elle ne départage rien.
+  K contre b0s de J1 : **moins bien que le jumeau**, −4,7 [−7,5 ; −1,8].
+- **E3.** K : D = −3,7 [−5,1 ; −2,2] (aucun des mots écrits d'avance, qui ne visaient qu'un signe positif). V et VK :
+  −0,7 [−2,1 ; +0,8].
+- **E4.** Non lisible pour les trois bras (0 ou 1 graine où le bras et le jumeau lèvent les mêmes départs).
+- **P2** (K et VK sous V à GD, H = 81) : **réfutée**, V est à 0 et K à 0,67.
+
+**Ce que ça établit.** Passer la porte gratuite ne suffit pas pour planifier : les 12 modèles la passaient, et aucun
+LeHami ne garde le pendule. V, le meilleur à un pas (0,018), est le pire en boucle fermée. L'énergie cinétique
+quadratique (K, VK) monte un peu plus souvent que V, mais reste loin de LeWM entraîné sur les mêmes images.
+**Ce que ça n'établit pas.** Pourquoi. Le diagnostic est confié à un fil à part (passation
+`.agents/notes/passation/sld-diagnostic-echec.md`, demande de Captain du 24/11, 18 h 24).
