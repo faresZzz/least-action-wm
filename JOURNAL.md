@@ -1269,3 +1269,27 @@ LeHami ne garde le pendule. V, le meilleur à un pas (0,018), est le pire en bou
 quadratique (K, VK) monte un peu plus souvent que V, mais reste loin de LeWM entraîné sur les mêmes images.
 **Ce que ça n'établit pas.** Pourquoi. Le diagnostic est confié à un fil à part (passation
 `.agents/notes/passation/sld-diagnostic-echec.md`, demande de Captain du 24/11, 18 h 24).
+
+## 2026-11-24 (nuit) — diagnostic de l'échec de LeHami en boucle fermée (sur le Mac, sans dépense)
+
+Demande de Captain du 24/11 (18 h 24), passation `.agents/notes/passation/sld-diagnostic-echec.md`. Règles et
+prédictions écrites avant les chiffres : `reports/diagnostic_echec/regles.md` (deux ajouts horodatés). Scripts :
+`scripts/diagnostic_echec.py` (tests 1-4, R, mutants), `scripts/diagnostic_miroir.py`. Données :
+`runs/diagnostic_echec/`. Article : `reports/diagnostic_echec/diagnostic_sld.html` (construit par
+`reports/diagnostic_echec_page.py`).
+
+**Mesure nouvelle, R** = médiane sur 20 départs de Ĵ_pred(vrai plan optimal, H = 42) ÷ Ĵ_pred(plan nul). Vraie
+physique 0,009 ; mutant sans action 1,00 (contrôle dans les deux sens).
+- Graine 0, connus avant : b3f 0,16 (123 gardés), b0s J1 0,40 (59), B 0,43 (14), VK 1,06 (1), a0q J1 1,09 (0), V 2,84 (0).
+- 9 modèles non lus, R calculé avant les comptes : B1 0,34 (71), B2 0,35 (56), K0 0,52 (6), VK2 0,54 (4), K2 0,59 (4),
+  K1 0,59 (10), VK1 1,09 (0), V1 1,46 (0), V2 3,32 (0). **P-R1 tenue** (ρ = −0,87 ≤ −0,5) ; **P-R2 tenue** (R ≥ 1 : 3/3
+  au plus 2 gardés ; R ≤ 0,5 : 2/2 au moins 5).
+
+**Autres constats.** V (3 graines) confond haut et bas : j_down/τ ≤ 0,01, distance q haut/bas 0,004 ; VK ne le fait
+pas (6-10 τ), donc ce n'est pas propre à LeHami. Aucun modèle ne prédit que le plan optimal atteint le but (b3f 1/20,
+autres 0/20). Test 2 (ρ de rang) non lisible : le contrôle positif b3f échoue. Test 4 fragile sauf pour V.
+
+**Ce que ça établit.** L'échec vient de l'ordre que le coût latent donne aux plans, pas du flot ni du gradient. R est
+une porte gratuite qui prédit la planification, contrairement à la porte de prédiction du 23/11.
+**Reste ouvert.** Choix de Captain : A (écrire le résultat négatif avec R, recommandé), B (R ≤ 0,5 avant toute
+dépense), C (changer ce que voit le coût).

@@ -1,0 +1,72 @@
+<header class="paper">
+  <p class="small">SLD (least-action-wm) · diagnostic du 24/11/2026 · gratuit, sur le Mac · règles écrites avant les chiffres : <code>reports/diagnostic_echec/regles.md</code></p>
+  <h1>Le modèle ne voit pas l’intérêt de pomper : pourquoi LeHami ne tient toujours pas le pendule faible</h1>
+</header>
+
+<div class="abstract"><b class="h">En bref</b>
+Depuis J1, on a corrigé à chaque étape le dernier défaut mesuré sur LeHami : les sensibilités, puis l’étirement, puis la porte. Les modèles du lot J1-bis passent tous la porte, et ils ne tiennent toujours pas le pendule. Ce diagnostic regarde enfin ce que le planificateur voit : le coût qu’il minimise. Deux faits en sortent.
+(1) Le bras V confond « pendu en bas » et « debout en haut » : pour lui, ne rien faire, c’est déjà réussir. C’est vrai sur ses 3 graines, mais pas pour VK : ce n’est donc pas toute l’histoire.
+(2) Plus général : aucun modèle, pas même b3f, ne prédit que le vrai plan optimal amène le pendule en haut. Ils diffèrent sur une question plus simple, que mesure un nombre R : le vrai plan vaut-il mieux que rien, aux yeux du modèle ? Les modèles LeHami répondent « à peine » ou « non », les LeWM qui planifient répondent « oui ». R se calcule en quelques minutes, gratuitement, et il range les modèles dans l’ordre de leurs succès. J’ai écrit la prédiction sur 9 modèles avant de connaître leurs résultats.
+</div>
+
+<h2><span class="num">1</span>Le problème, sur un exemple</h2>
+<p>Prenons V, graine 0 : LeHami (a0q) entraîné sur le jeu varié. À la porte gratuite, il a la meilleure erreur à un pas de tous les modèles (0,018 fois celle de « rien ne bouge »), il n’étire pas, et sa réponse au couple est juste (0,68 fois la vraie). En boucle fermée, sous le gradient à 81 images, il ne garde le pendule en haut sur aucun des 20 départs. Il pousse à peine (couple moyen 1,75 N·m contre 2,75 pour son jumeau B), et le pendule plafonne à 62 % de l’énergie du sommet. Sur les 40 conditions, il monte 2 fois sur 800 et ne garde jamais.</p>
+<p>Le modèle a l’air bon à toutes nos mesures, et il ne planifie pas. Donc nos mesures ne regardaient pas ce dont le planificateur a besoin.</p>
+
+<h2><span class="num">2</span>Ce qu’on mesurait, et ce qui manquait</h2>
+<p>Les trois contrôles de la porte (erreur à un pas, étirement, réponse au plus vieux couple) mesurent la qualité de la <em>prédiction</em>. Ce sont exactement les qualités que l’article de LeHami met en avant : vitesse bien prédite, volume conservé, pas d’effondrement. Aucun ne demande ce que le planificateur demande : parmi deux plans, lequel le modèle juge-t-il meilleur, et a-t-il raison ?</p>
+<p>Quand une commande par modèle échoue, il n’y a que trois coupables possibles :</p>
+<ul>
+  <li><b>C1, le modèle est optimiste</b> : il annonce qu’un plan réussit, et la vraie physique le dément.</li>
+  <li><b>C2, le coût vise mal</b> : le minimum du coût dans le latent n’est pas « en haut, immobile ».</li>
+  <li><b>C3, la recherche échoue</b> : le modèle classerait premier un bon plan, mais le planificateur ne le trouve pas.</li>
+</ul>
+<p>Pour comparer le modèle à la réalité dans la même unité, on rend les images d’une vraie trajectoire, et on calcule le coût que le modèle donne au vrai état : c’est la vérité vue par l’encodeur. Le seuil « au but » d’un modèle, τ, est le coût qu’il donne à 90 % des vrais états tirés dans la boîte du but. Chaque mesure est prouvée dans les deux sens : elle doit dire « bon » sur un modèle qui planifie (b3f de J1) et « mauvais » sur un modèle cassé exprès (couple ignoré, but déplacé, modèle figé).</p>
+
+<h2><span class="num">3</span>Premier fait : V confond le haut et le bas</h2>
+<p>Pour a0q de J1, le pendule pendu en bas, au repos, coûte 2,0 (135 fois son seuil τ) : très loin du but, comme il se doit. Pour V, il coûte 0,002, soit 0,004 fois son seuil. Pour V, pendre en bas, c’est être arrivé.</p>
+<p>La raison se lit dans le latent de position. Entre l’image « en bas » et l’image « en haut », V met une distance de 0,004 (en unités du coût), alors qu’entre deux angles séparés de 0,5 rad, il met 0,03. Le haut et le bas sont plus proches que deux voisins. Chez a0q de J1, ces distances valent 4,0 et 1,0 ; chez b3f, 2,3 et 2,2. Plus largement, V distingue à peine les angles : son coût regarde la vitesse 5 fois plus que ne le fait le vrai coût (rapport 8,5 contre 1,7).</p>
+<p>Tout le reste en découle. Au test 1, V « croit » réussir dans 80 % de ses décisions, et la vérité vue par son encodeur lui donne raison : son but est atteint en restant en bas. Au test 4, V prédit qu’un pendule lâché sans couple près du sommet (0,05 à 0,2 rad) y reste pendant toute la durée regardée (30 images), alors que le vrai sort du but en 5 images (médiane sur 6 départs). Le mutant « modèle figé » donne le même verdict, ce qui montre que le test sait le voir.</p>
+<p class="prop"><b class="n">Ce que ce fait n’explique pas</b>Les 3 graines de V confondent le haut et le bas. VK, entraîné sur le même jeu varié, ne les confond pas (6 à 10 fois τ), et il échoue presque autant (1 tenu sur 800 en graine 0). La règle écrite d’avance demandait VK pour généraliser : ce fait reste propre au bras V. Il ne dit pas « LeHami échoue parce qu’il confond le haut et le bas ».</p>
+
+<h2><span class="num">4</span>Deuxième fait : le modèle ne voit pas que pomper sert à quelque chose</h2>
+<p>On joue dans chaque modèle le vrai plan optimal (celui de la vraie physique, qui monte le pendule en 42 images), depuis les 20 départs de l’évaluation. Aucun modèle ne prédit qu’il arrive au but : b3f sur 1 départ sur 20, tous les autres sur 0. Même le meilleur planificateur ne croit pas à la vraie solution. Il réussit en boucle fermée parce qu’il replanifie toutes les 6 images et corrige près du sommet.</p>
+<p>Les modèles diffèrent sur une question plus faible : le vrai plan vaut-il mieux que ne rien faire ? On l’écrit</p>
+<p class="formula">R = <span class="rm">coût prédit du vrai plan optimal</span> ÷ <span class="rm">coût prédit du plan nul</span> (médiane sur les 20 départs).</p>
+<p>R proche de 0 : le modèle voit que pomper rapproche beaucoup du but. R = 1 : il ne voit aucune différence. R &gt; 1 : il préfère ne rien faire. Pour la vraie physique, R = 0,009. Pour le mutant qui ignore le couple, R = 1,00 exactement : la mesure dit bien « mauvais » quand le modèle est cassé.</p>
+<p>Sur la graine 0, R range les six modèles déjà évalués exactement dans l’ordre de leurs épisodes tenus : b3f 0,16 (123 tenus), b0s de J1 0,40 (59), B 0,43 (14), VK 1,06 (1), a0q de J1 1,09 (0), V 2,84 (0). Un ordre qu’on remarque après coup ne prouve rien. J’ai donc calculé R sur les 9 modèles dont l’évaluation n’était pas encore lue, et écrit deux prédictions avant de lire leurs comptes.</p>
+<figure class="wide"><div class="scroll">{{scatter}}</div>
+<figcaption><b>R contre succès réel.</b> Rouge : LeHami (V, VK, K, a0q de J1). Bleu : LeWM (B, b0s de J1, b3f). Les points pleins étaient connus quand R a été défini ; les points creux sont les modèles prédits avant de lire leurs résultats. Un modèle sans point attend encore son évaluation.</figcaption></figure>
+<ul>
+  <li><b>P-R1</b> (ρ de Spearman entre R et les tenus ≤ −0,5 sur les 9 modèles non vus) : {{pr1}}.</li>
+  <li><b>P-R2</b> (R ≥ 1 : au plus 2 tenus ; R ≤ 0,5 : au moins 5) : {{pr2}}.</li>
+</ul>
+<div class="tscroll">{{table_r}}</div>
+<p class="small">« en bas » ÷ τ : coût du pendule pendu au repos, divisé par le seuil du but. En rouge, sous 1 : le modèle le compte comme arrivé. Modèles non vus évalués à ce jour : {{n_unseen_done}} sur 9.</p>
+
+<h2><span class="num">5</span>Ce que les autres tests disent, et ce qui ne marche pas</h2>
+<ul>
+  <li><b>Optimisme (C1).</b> B croit réussir dans 29 % de ses décisions, et se trompe 96 fois sur 100. b3f y croit dans 54 % et se trompe 46 fois sur 100. VK n’y croit presque jamais (3 %). Le LeWM du jeu varié est optimiste ; VK, lui, ne trouve pas de plan qu’il juge gagnant.</li>
+  <li><b>Classement des plans (test 2).</b> La règle exigeait que b3f range les plans comme la vraie physique (ρ ≥ 0,5). Il ne le fait pas (0,36) : ce test n’est donc pas lu. La faute vient de la mesure : 40 plans au hasard échouent tous, et leur ordre entre eux ne veut rien dire. R garde seulement deux plans qui comptent, et passe ses deux contrôles.</li>
+  <li><b>Chute depuis le sommet (test 4).</b> Seul le cas de V est net (31 contre 5). Pour les autres modèles, τ est si petit que la sortie du but se fait en 1 à 4 images, chez le modèle comme dans la réalité : le test ne départage rien.</li>
+</ul>
+
+<h2><span class="num">6</span>Pourquoi le projet n’avance pas</h2>
+<p><b>On a soigné des symptômes, chacun à son tour.</b> J1 : LeHami échoue ; on mesure, on trouve l’étirement ; on construit une porte qui arrête l’étirement ; on entraîne des variantes qui n’étirent plus ; elles échouent encore. À chaque tour, la mesure suivante sortait du dernier échec, et elle venait des vertus que LeHami revendique (volume, vitesse, stabilité). Aucune ne regardait la décision. La porte a même été calibrée après J1 : elle arrête l’ancien défaut, pas le suivant. V passe la porte avec les meilleurs nombres, et son but est en bas.</p>
+<p><b>Le banc est dur pour tous les modèles.</b> Dans les données d’entraînement, le pendule passe 0,14 % de ses images dans la boîte du but (jeu de J1). Pour le pendule évalué dans le jeu varié, c’est 0,05 % : 4 images sur 8 000. Un modèle appris là-dessus n’a presque jamais vu le pendule arriver doucement en haut, or c’est la seule chose que la tâche demande. Même b3f ne croit pas au vrai plan optimal. Il gagne par la replanification, pas par la justesse de ses longues prédictions.</p>
+<p><b>La thèse pariait sur un avantage que l’article de LeHami ne montre pas.</b> Dans l’article (arXiv 2610.15267), LeHami atteint 30 % de ses buts en planification, b3f 64 %. Leurs buts sont pourtant plus faciles : des états de la même vidéo 30 images plus loin, que rejouer les couples atteint à 100 %, dont 6 % seulement près du sommet. L’affirmation 1 de SLD (le gradient à travers LeHami bat LeWM grâce à la mémoire) suppose que LeHami planifie d’abord. On ne l’a jamais vu planifier sur le pendule faible : la question « mémoire » n’a pas encore pu se poser.</p>
+
+<h2><span class="num">7</span>L’idée tient-elle encore ?</h2>
+<p>Sur ce banc, les faits sont les suivants : 4 variantes de LeHami (a0q de J1, V, K, VK), 14 modèles entraînés. Aucune ne tient mieux le pendule que son jumeau LeWM. La meilleure, K (énergie cinétique quadratique), tient 6, 10 et 4 épisodes sur ses 3 graines, contre 59, 63 et 22 pour son jumeau b0s de J1 : mieux que a0q de J1 (0 ou 1), loin du LeWM. Ce que ce diagnostic ajoute, c’est le pourquoi : l’échec ne vient pas d’abord du flot symplectique ni du gradient. Il vient de la valeur que le latent appris donne aux plans. Pour la plupart des LeHami, pomper ne rapproche pas du but (R ≈ 1), et pour V, rester en bas est déjà le but. Conserver le volume garantit qu’on ne perd pas d’information en route. Ça ne garantit pas que le coût range les plans dans le bon ordre, et c’est cet ordre qui manque.</p>
+<p>L’affirmation « conserver le volume achète la planification longue » n’est donc pas réfutée. Elle n’est pas testable tant que LeHami ne planifie pas du tout sur ce banc. Ce qui est établi, c’est un résultat négatif clair, assorti d’un outil : R prédit, gratuitement et avant toute évaluation payante, si un modèle va planifier. Les deux prédictions écrites avant de lire les 9 comptes ont tenu (ρ = −0,87).</p>
+
+<h2><span class="num">8</span>Les choix, pour Captain</h2>
+<p>Rien n’est adopté. Trois voies, avec ma recommandation.</p>
+<ul>
+  <li><b>A (recommandé) : arrêter les variantes payantes et écrire le résultat.</b> Un article court, « la structure qui conserve le volume ne suffit pas à planifier ; ce qui manque se mesure par R ». C’est un résultat honnête, montrable dans une candidature, et il ne coûte plus de calcul.</li>
+  <li><b>B : faire de R la porte.</b> Toute future variante de LeHami devrait avoir R ≤ 0,5 sur le Mac avant toute dépense. C’est compatible avec A. Ça évite de payer encore un lot qui passe la porte et échoue.</li>
+  <li><b>C : changer ce que voit le coût</b> (but lu par une sonde physique, ou données qui visitent le sommet), puis vérifier par R avant de payer. C’est une nouvelle question, qui sort de l’affirmation 1.</li>
+</ul>
+
+<h2><span class="num">9</span>Fichiers</h2>
+<p class="small">Règles et prédictions écrites avant : <code>reports/diagnostic_echec/regles.md</code>. Calculs : <code>scripts/diagnostic_echec.py</code> (tests 1 à 4, R, mutants), <code>scripts/diagnostic_miroir.py</code> (haut et bas dans le latent, exploratoire). Chiffres : <code>runs/diagnostic_echec/</code>. Page : <code>reports/diagnostic_echec_page.py</code>.</p>
