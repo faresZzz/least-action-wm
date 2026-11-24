@@ -115,3 +115,46 @@ def test_weak_pendulum_generator(tmp_path):
     assert not weak_file_ok(tmp_path / "torque.h5", 0.3)
     assert not weak_file_ok(tmp_path / "speed.h5", 0.3)
     assert not weak_file_ok(tmp_path / "weak.h5", 0.0)
+
+
+# --- J1-bis: torque bound proportional to the weight (u_max_rel x m g L) -------------------------------------------
+
+J1_REL = 12.0 / 9.81  # J1's +-12 N.m on the 1 kg, 1 m pendulum
+
+
+def bounds_follow_weight(path, rel):
+    """Every episode's torque stays within rel * m g L and uses more than half of it (a 27-block uniform draw
+    reaches that with near certainty), so both a too-wide and a too-narrow bound are caught."""
+    with h5py.File(path) as f:
+        a, off, n = f["action"][:, 0], f["ep_offset"][()], f["ep_len"][()]
+        L, m = f["length"][()], f["mass"][()]
+    for i in range(len(n)):
+        top, bound = np.abs(a[off[i]:off[i] + n[i]]).max(), rel * m[i] * 9.81 * L[i]
+        if not (0.5 * bound < top <= bound * (1 + 1e-6)):
+            return False
+    return True
+
+
+def test_torque_bound_follows_weight(tmp_path):
+    cells = dict(lengths=(0.7, 1.4), masses=(0.5, 2.0), n_per_cell=2)
+    generate(tmp_path / "rel.h5", u_max_rel=J1_REL, **cells)
+    assert bounds_follow_weight(tmp_path / "rel.h5", J1_REL)
+    with h5py.File(tmp_path / "rel.h5") as f:
+        assert f.attrs["u_max_rel"] == J1_REL and np.isclose(f.attrs["u_max"], J1_REL * 2.0 * 9.81 * 1.4)
+    # negatives: a common bound is too wide for the light short pendulum (12 > 4.2 N.m) or too narrow for the
+    # heavy long one (4 < 0.5 x 33.6 N.m); the same check must reject both
+    generate(tmp_path / "wide.h5", u_max=12.0, **cells)
+    generate(tmp_path / "narrow.h5", u_max=4.0, **cells)
+    assert not bounds_follow_weight(tmp_path / "wide.h5", J1_REL)
+    assert not bounds_follow_weight(tmp_path / "narrow.h5", J1_REL)
+
+
+def test_torque_bound_option_off_leaves_file_unchanged(tmp_path):
+    generate(tmp_path / "a.h5", n_per_cell=2)
+    generate(tmp_path / "b.h5", n_per_cell=2, u_max_rel=None)
+    assert sha256(tmp_path / "a.h5") == sha256(tmp_path / "b.h5")
+    with h5py.File(tmp_path / "a.h5") as f:
+        assert "u_max_rel" not in f.attrs
+    # negative: the option switched on at the value that gives 12 N.m on this pendulum still marks the file
+    generate(tmp_path / "c.h5", n_per_cell=2, u_max_rel=J1_REL)
+    assert sha256(tmp_path / "a.h5") != sha256(tmp_path / "c.h5")

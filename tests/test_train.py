@@ -33,7 +33,7 @@ def test_runs_follow_the_protocol():
 def manifest_fits(stage, data_and_manifest):
     data, manifest = data_and_manifest[stage]
     m = json.loads(Path(manifest).read_text())
-    return (Path(manifest).exists() and data in Path(manifest).name and m["n_total_episodes"] == 900
+    return (Path(manifest).exists() and Path(m["dataset_path"]).name == f"{data}.h5" and m["n_total_episodes"] == 900
             and (m["n_train_episodes"], m["n_val_episodes"], m["n_test_episodes"]) == (630, 135, 135)
             and m["split_method"] == "episode_srnn")
 
@@ -42,6 +42,33 @@ def test_each_stage_trains_on_its_own_split():
     assert manifest_fits("J0", DATA) and manifest_fits("J1", DATA)
     swapped = dict(DATA, J1=(DATA["J1"][0], DATA["J0"][1]))  # weak pendulum with LeHami's split file
     assert not manifest_fits("J1", swapped)
+    # J1-bis: the varied data has its own split; J1's split under the varied data must be told apart, both ways
+    assert manifest_fits("J1b", DATA)
+    assert not manifest_fits("J1b", dict(DATA, J1b=(DATA["J1b"][0], DATA["J1"][1])))
+    assert not manifest_fits("J1", dict(DATA, J1=(DATA["J1"][0], DATA["J1b"][1])))
+
+
+# ---------- J1-bis (JOURNAL 23/11): arms V, K, VK x seeds 0-2 ----------
+def j1bis_ok(lot):
+    """V = a0q on the varied data; K = a0q with quadratic K on J1's data; VK = both. 3 seeds each, 9 own dirs."""
+    quad = "+model.ham_flow.even_kinetic=quadratic"
+    want = {"V": ("weak_pendulum_varie", False), "K": ("weak_pendulum", True), "VK": ("weak_pendulum_varie", True)}
+    runs = [r for rs in lot.values() for r in rs]
+    for arm, rs in lot.items():
+        data, kinetic = want[arm]
+        for r in rs:
+            cmd = tr.command(r)
+            if f"data.name={data}" not in cmd or (quad in cmd) != kinetic or "+experiment=" + tr.ARMS["a0q"][0] not in cmd:
+                return False
+    return (set(lot) == set(want) and all(sorted(r.seed for r in rs) == [0, 1, 2] for rs in lot.values())
+            and len({r.ckpt_dir_name for r in runs}) == 9)
+
+
+def test_j1bis_arms():
+    assert j1bis_ok(tr.J1BIS)
+    assert not j1bis_ok(dict(tr.J1BIS, K=[Run("J1b", "a0qK", s) for s in range(3)])), "K on the varied data"
+    assert not j1bis_ok(dict(tr.J1BIS, VK=[Run("J1b", "a0q", s) for s in range(3)])), "VK without the quadratic K"
+    assert not j1bis_ok(dict(tr.J1BIS, V=[Run("J1b", "a0q", s) for s in (0, 1, 1)])), "a seed twice"
 
 
 def resumes_right(fresh, again):

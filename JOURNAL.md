@@ -1067,3 +1067,138 @@ optima CasADi en cache), aucune dépense. Lectures testées dans les deux sens (
 - **Ouverts** : décision de J2 (Captain, recommandation : pas de J2 avant diagnostic) ; diagnostic gratuit de la
   divergence de LeHami ; déroulé supervisé 8 → 16/32 « à évaluer » (condition du 17/11 remplie, dépense) ;
   affirmation 2.
+
+## 2026-11-19 — regard indépendant sur J1 (demande de Captain, 11 h 14) : mesures exploratoires, PAS écrites d'avance
+
+Fil « regard indépendant ». Ces mesures ont été définies pendant le regard, après lecture des chiffres de J1 : elles sont
+exploratoires et le disent. Rien n'est changé au protocole ; rien n'est commité ; aucune dépense (Mac seulement).
+Document : `reports/regard_j1/regard_sld_j1.html` (article, schéma du système) ; chiffres : `reports/regard_j1/resume.json`.
+- **Code** : `src/least_action_wm/metrics/stability.py` (exposants de Lyapunov par QR, rythme des réponses, fidélité par
+  écart fini, modes d'un pas de saute-mouton, distance aux données, projection) ; `tests/test_stability.py` (9 tests,
+  chaque lecture dans les deux sens, avec son mutant) ; `scripts/regard_stabilite.py` (mesure principale, `onestep`,
+  `sweep`, `manifold`) → `runs/regard_j1/` ; `reports/regard_j1_resume.py`, `reports/regard_j1_page.py`,
+  `reports/regard_j1_texte.html`.
+- **Recompte** : tenus et levés des 600 conditions identiques au rapport (a0q 2 et 150, b0s 309, b3f 600 sur 4 000).
+- **Constats (12 trouvés, 4 ouverts)** : a0q de J1 conserve le volume (somme des exposants ≈ 1e-8) et étire de 0,06 à
+  0,14 par image dans 7 à 14 directions, aux 5 graines ; a0q de J0, même architecture : 0,007 à 0,009, aucune direction.
+  Réponse au plus vieux couple à 81 images : 66 à 1 376 fois la vraie (jumeau 0,2 à 1,0). Erreur à un pas égale pour a0q
+  et b0s (0,09 à 0,13) ; celle d'a0q quitte les données, celle de b0s reste près d'elles. K a 8 à 13 courbures négatives
+  sur 32, V 0 ou 1 : 7 à 13 modes qui étirent. En J1, « q + p » fait 2,5 à 2,7 fois pire que « rien ne bouge » à plus de
+  5 rad/s (0,08 en J0) : l'impulsion par différence de 4 images n'est plus une vitesse ; rang du latent sur un tour 3,5 à
+  4,1 (1,1 en J0).
+- **Ouverts** : cause du repli du latent en J1 (un seul pendule, tige plus longue, couples ±12 : non séparés) ; un LeHami
+  stable planifie-t-il ; essai de projection non concluant ; côté LeWM peu couvert (4 graines × 2 départs, b3f non mesuré,
+  mesure de direction sans sonde bruitée pour le jumeau).
+- **À Captain** (rien d'adopté) : J2 pas tel quel ; porte gratuite avant toute évaluation payante d'un modèle ; petit lot
+  écrit d'avance (jeu varié, K définie positive `even_kinetic: quadratic`, seuls et ensemble, 3 graines, ≈ 2 $) ou clore
+  le prédicteur à structure. Déroulé supervisé 8 → 16/32 : jugé « déplace le problème » (erreur déjà de 0,39 à 0,66 à la
+  8ᵉ image en validation), acceptable seulement en essai symétrique.
+
+## 2026-11-23 — décisions de Captain après le regard indépendant (17 h 10 : « ok vas y applique les changements recommendes »)
+
+Les trois recommandations de `reports/regard_j1/regard_sld_j1.html` (section 8) sont acceptées. Elles modifient le
+protocole du 15/11 : les résultats de J1 restent rapportés tels quels, rien n'est effacé.
+
+1. **J2 n'est pas lancé tel quel.** Il mesure LeHami moins LeWM selon le frottement, et LeHami est à 0 partout en J1.
+   Avant tout J2 : récrire le témoin « frottement appris, qui doit rester à zéro sans frottement » (un modèle qui ne peut
+   rien amortir a intérêt à apprendre un frottement pour se stabiliser). Report signalé, pas un abandon de J2.
+2. **La porte gratuite est adoptée**, pour tout modèle, avant toute évaluation payante en boucle fermée. Trois contrôles
+   sur le Mac, sans sonde (`metrics.stability.gate`, `scripts/regard_stabilite.py porte`, tests dans les deux sens) :
+   - *un pas* : sur 30 épisodes tenus à l'écart, entre 5 et 8 rad/s, erreur à un pas (moitié « position » du coût)
+     < 0,30 × celle de « rien ne bouge » ;
+   - *étirement* : plus grand exposant à temps fini (médiane des départs) ≤ celui du vrai pendule + 0,05 par image, sur
+     le plan nul (81 images) ET sur le plan optimal (42 images) ;
+   - *réponse* : réponse au plus vieux couple du plan nul (81 images), modèle ÷ vraie, entre 0,1 et 10.
+   Un modèle passe s'il passe les trois ; une mesure manquante vaut un échec. La porte est nécessaire, pas suffisante
+   (b0s passe et tient 6,8 épisodes sur 20). Elle décide seulement de payer ou non l'évaluation : un modèle arrêté reste
+   rapporté, avec ses trois nombres. Les seuils ont été posés APRÈS avoir vu J1 : ils valent pour la suite, pas comme
+   preuve sur J1. Vérifié sur les mesures du 19/11 (`runs/regard_j1/porte.json`) : les 5 a0q de J1 sont arrêtés aux trois
+   contrôles ; les 4 b0s de J1 mesurés, a0q et b0s de J0 passent.
+3. **Le petit lot « J1-bis » est accepté** (≈ 2 $ d'entraînements). Règles écrites ici AVANT tout entraînement.
+
+### Lot J1-bis : règles écrites AVANT tout entraînement
+
+**Question.** Le prédicteur à forme mécanique peut-il être rendu stable et fidèle sur le pendule faible ? Aucune des
+quatre affirmations n'est lue sur ce lot.
+**Bras** (tous des variantes de a0q, 35 époques, mêmes réglages que J1, graines 0, 1 et 2 : 9 entraînements) :
+- **V** (jeu varié) : a0q inchangé, entraîné sur `weak_pendulum_varie` : les 9 cases de LeHami (longueurs 0,7 ; 1 ; 1,4 m
+  × masses 0,5 ; 1 ; 2 kg), 100 épisodes par case (900 en tout, comme J1), couples uniformes dans ±1,22 × m g L
+  tenus 3 images (soit ±12 N·m pour le pendule de 1 kg et 1 m, comme en J1 : le même rapport au poids pour chaque
+  pendule), même rejet de vitesse, graine 0. Tout le reste comme le jeu de J1. Coût connu : 100 épisodes seulement
+  montrent le pendule évalué (1 kg, 1 m) ; il est alors dessiné à l'échelle 1/1,4, comme en J0.
+  *Corrigé le 23/11 avant tout entraînement* : la première écriture disait « ±12 N·m pour toutes les cases ». Essai de
+  génération (20 épisodes par case, aucun modèle) : avec ±12 N·m, le pendule de 0,5 kg et 0,7 m dépasse le plafond de
+  vitesse à chaque tirage (4 000 rejets, 20 épisodes gardés hors plafond) ; avec ±1,22 × m g L, 208 rejets et aucun
+  hors plafond. `make_dataset.generate` ne prend qu'un couple maximal commun : option à ajouter, avec son test.
+- **K** (énergie cinétique de mécanique) : a0q avec `model.ham_flow.even_kinetic=quadratic` (K = ½ ‖L p‖²), entraîné
+  sur le jeu de J1 inchangé.
+- **VK** : les deux.
+Références déjà mesurées : a0q de J1 (5 graines), b0s de J1, a0q de J0.
+**Prédictions, chacune réfutable** (mesures gratuites du 19/11, mêmes scripts) :
+- V1 : rang du latent sur un tour (`sweep`) ≤ 2 pour V et VK (J0 : 1,1 ; J1 : 3,5 à 4,1). S'il reste ≥ 3, le repli ne
+  vient pas de « un seul pendule dessiné en grand ».
+- V2 : « q + p » ÷ « rien ne bouge » entre 5 et 8 rad/s < 1 pour V et VK (J0 : 0,08 ; J1 : 2,5 à 2,7).
+- V3 : plus grand exposant sur le plan nul ≤ 0,05 pour V (J0 : 0,008 ; J1 : 0,07 à 0,125).
+- K1 : pour K et VK, plus grand exposant sur le plan nul ≤ 0,05. S'il reste au-dessus, l'étirement ne vient pas de la
+  courbure négative de K. (Contrôle de construction, pas une prédiction : modes qui étirent ≤ courbures négatives de V.)
+- K2, risque écrit d'avance : sans V, l'erreur à un pas de K entre 5 et 8 rad/s peut dépasser celle d'a0q de J1
+  (0,60 à 0,68 × « rien ne bouge ») ; rapportée, sans seuil.
+**Lecture.** Les trois nombres de la porte et les mesures ci-dessus pour les 9 modèles, graine par graine. Un bras
+« passe la porte » si au moins 2 de ses 3 graines la passent. Tout est rapporté, y compris les bras arrêtés.
+**Ce qui n'est PAS dans ce lot, et demande une nouvelle décision de Captain** : l'évaluation payante en boucle fermée
+d'un bras qui passe. Elle exige d'abord son jumeau : b0s entraîné sur le même jeu (3 graines) pour V et VK.
+**Coupures et budget.** Règles R1 à R3 du 18/11 inchangées (la médiane de référence de R2 se prend dans le même bras).
+Budget des 9 entraînements : estimation 1,8 $ (≈ 0,2 $ l'un d'après J1), **plafond 3 $**, STOP_ALL au plafond. Une graine
+coupée n'est pas remplacée sans Captain.
+**À évaluer, pas adopté** (signalé, règle 26) : un quatrième bras « tige courte » (un seul pendule, dessiné à l'échelle
+1/1,4) séparerait « jeu varié » de « tige plus courte », que V change ensemble ; + 3 entraînements, ≈ 0,6 $.
+
+
+### Lot J1-bis : préparation gratuite (23/11, soir, sur le Mac, aucune dépense)
+
+- **Générateur** : `make_dataset.generate(u_max_rel=…)`, couple maximal de la case = u_max_rel × m g L ; défaut inchangé
+  (test lent « octet pour octet avec LeHami » toujours vert). Test dans les deux sens : un couple commun de 12 N·m (trop
+  large pour 0,5 kg × 0,7 m) et de 4 N·m (trop étroit pour 2 kg × 1,4 m) sont refusés ; un mutant qui oublie L aussi.
+  u_max_rel = 12 / g = 1,2232 (le « 1,22 » ci-dessus, exactement ±12 N·m pour 1 kg et 1 m).
+- **Jeu** `data/weak_pendulum_varie.h5` (graine 0, 900 épisodes, sha256 29de5b50c93f4247…) : 4 719 tirages rejetés pour
+  le plafond de vitesse, 0 épisode gardé au-dessus. **Découpage** : même commande `data_prep.py` que J1 →
+  `configs/split_weak_pendulum_varie_episode_srnn_K80_val.15_seed42.json` (630/135/135). L'outil équilibre par
+  longueur, pas par masse : le pendule évalué (1 kg, 1 m) a 76 épisodes d'entraînement, 13 de validation, 11 de test.
+- **Entraînement** : étape `J1b` (jeu varié) et bras `a0qK` (= a0q + `+model.ham_flow.even_kinetic=quadratic`) dans
+  `run/train.py` ; `train.J1BIS` liste les 9 runs (V = J1b/a0q, K = J1/a0qK, VK = J1b/a0qK, graines 0-2). Fumée CPU
+  (3 lots) : l'option se charge (K_net absent, L_kin présent), le modèle se relit. `vast_fleet.py go --stage` (une
+  flotte par étape : J1b = V + VK sur 2 cartes, J1 = K sur 1 carte) ; le jeu varié part dans le paquet.
+- **Mesures** : `regard_stabilite.py`, jalon `JB` (`only JB:V:0`, `onestep JB`, `sweep JB`, `porte`). σ et banque prises
+  dans le jeu d'entraînement du modèle (K : celui de J1 ; V et VK : le jeu varié, chaque instant à sa longueur et sa
+  masse — réglé par précédent : J0). Toutes les mesures sur le pendule évalué (1 kg, 1 m), comme J1. Fumée réussie.
+- **Signalé** : avec 3 graines par bras, R2 (« > 3 × la médiane des pairs ») ne peut jamais se déclencher (il faut au
+  moins 3 pairs). Règle laissée telle quelle ; R1, R3 et le plafond restent actifs.
+- Tests : 219 verts (hors lents).
+
+### Lot J1-bis : résultats (23/11, nuit)
+
+**Dépense** : 1,42 $ sur 3 $ (V+VK : 2 cartes 5070 Ti à 0,26 $/h, 0,94 $ ; K : 1 carte, 0,49 $). 9 runs à 35/35, aucune
+coupure ; une alerte R3 (V graine 1 : meilleure perte à l'époque 7). Le lanceur refuse deux flottes à la fois : K est
+parti après V+VK. Machines rendues (`check` vide), modèles dans `runs/vast/j1bis/{J1b,J1}/`.
+**Porte** (`runs/regard_j1/porte.json`) : les 9 modèles passent les trois contrôles. Les 3 bras passent la porte.
+
+| bras | un pas ÷ « rien » (5-8 rad/s) | étirement nul / optimal | réponse | rang (`sweep_JB.json`) | « q + p » ÷ « rien » |
+| --- | --- | --- | --- | --- | --- |
+| V | 0,02 – 0,05 | 0,002–0,006 / 0,004–0,010 | 0,53 – 0,68 | 1,15 – 1,28 | 0,06 – 0,15 |
+| K | 0,16 | 0,010–0,012 / 0,017–0,024 | 1,95 – 2,36 | 1,90 – 1,99 | 0,45 – 0,47 |
+| VK | 0,15 – 0,18 | 0,009–0,011 / 0,016–0,022 | 1,33 – 1,55 | 2,04 – 2,05 | 0,33 – 0,34 |
+| a0q J1 (réf.) | 0,60 – 0,68 | 0,07–0,125 / 0,12–0,14 | 66 – 1 376 | 3,5 – 4,1 | 2,5 – 2,7 |
+
+**Prédictions** :
+- V1 (rang ≤ 2 pour V et VK) : **tenue pour V** (1,15 à 1,28), **réfutée de peu pour VK** (2,04 à 2,05 > 2). Le repli
+  de J1 (3,5 à 4,1) disparaît dans les deux. K seul, sur le jeu de J1, descend aussi à 1,9-2,0 : le repli ne vient pas
+  seulement de « un seul pendule dessiné en grand ».
+- V2 (« q + p » ÷ « rien » < 1 pour V et VK) : tenue (0,06 à 0,34).
+- V3 (étirement nul ≤ 0,05 pour V) : tenue (0,002 à 0,006).
+- K1 (étirement nul ≤ 0,05 pour K et VK) : tenue (0,009 à 0,012). Contrôle de construction : modes qui étirent ≤
+  courbures négatives de V, vrai (K : 0 ≤ 0 ; VK : 1 ≤ 1).
+- K2 (risque) : ne s'est pas produit, l'erreur à un pas de K (0,16) est 4 fois plus petite que celle d'a0q de J1.
+**À noter** : V garde une K à courbure négative (13 à 29 directions sur 32) et des modes en selle (6 à 19), mais leur
+croissance par pas est faible (1,01 à 1,02 contre 1,26 pour a0q de J1) : V est stable sans être « mécanique ».
+**Rappel** : la porte est nécessaire, pas suffisante ; ses seuils ont été posés après J1. L'évaluation payante en
+boucle fermée d'un bras qui passe est une nouvelle décision de Captain (jumeau b0s sur le même jeu d'abord, pour V et VK).

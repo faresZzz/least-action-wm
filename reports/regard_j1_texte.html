@@ -1,0 +1,343 @@
+<title>Diagnostic SLD J1</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<style>
+/* Layout: one reading column like a preprint; figures and tables may be wider and scroll on their own. */
+:root {
+  --page: #f4f5f7; --panel: #ffffff; --ink: #1d2230; --ink-soft: #545c6e; --rule: #d9dce4; --link: #1f6f8b;
+  --lehami: #c83a2b; --lewm: #1f6f8b; --lewm0: #6f8fa0; --j0: #9a7300; --truth: #1d2230; --proj: #7d4fa6;
+  --band: #e9ecf2; --ok: #3f8a2a; --warn: #9a7300; --bad: #c83a2b;
+  --font-body: "Literata", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #15171c; --panel: #1c1f26; --ink: #e4e6eb; --ink-soft: #a0a6b3; --rule: #2c303a; --link: #6cc3dc;
+  --lehami: #fc6255; --lewm: #29abca; --lewm0: #7fa8ba; --j0: #f7d96f; --truth: #e4e6eb; --proj: #b189c6;
+  --band: #23272f; --ok: #83c167; --warn: #f7d96f; --bad: #fc6255; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #15171c; --panel: #1c1f26; --ink: #e4e6eb; --ink-soft: #a0a6b3; --rule: #2c303a; --link: #6cc3dc;
+  --lehami: #fc6255; --lewm: #29abca; --lewm0: #7fa8ba; --j0: #f7d96f; --truth: #e4e6eb; --proj: #b189c6;
+  --band: #23272f; --ok: #83c167; --warn: #f7d96f; --bad: #fc6255; color-scheme: dark }
+body { background: var(--page); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.62; }
+.wrap { max-width: 46rem; margin: 0 auto; padding-block: 2.5rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.paper { text-align: left; border-bottom: 1px solid var(--rule); padding-bottom: 1.4rem; margin-bottom: 1.6rem; }
+.kicker { font-family: var(--font-ui); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+h1 { font-size: 2rem; line-height: 1.18; margin: .5rem 0 .8rem; font-weight: 600; text-wrap: balance; }
+.byline { font-family: var(--font-ui); font-size: .9rem; color: var(--ink-soft); }
+h2 { font-size: 1.32rem; margin: 2.6rem 0 .6rem; font-weight: 600; text-wrap: balance; }
+h3 { font-size: 1.06rem; margin: 1.7rem 0 .3rem; font-weight: 600; }
+h2 .num, h3 .num { font-family: var(--font-ui); font-weight: 500; color: var(--ink-soft); margin-right: .5rem; }
+p { margin: .7rem 0; }
+a { color: var(--link); }
+.abstract { background: var(--panel); border: 1px solid var(--rule); padding: 1.1rem 1.3rem; font-size: .96rem; line-height: 1.58; }
+.abstract b.h { font-family: var(--font-ui); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; display: block; margin-bottom: .3rem; color: var(--ink-soft); }
+.two { font-family: var(--font-ui); font-size: .92rem; border-left: 3px solid var(--j0); padding: .1rem 0 .1rem .9rem; margin: 1.1rem 0; }
+figure { margin: 1.6rem 0; }
+figure .scroll, .tscroll { overflow-x: auto; }
+@media (min-width: 62rem) { figure.wide { width: 58rem; margin-left: calc(50% - 29rem); } }
+figcaption { font-family: var(--font-ui); font-size: .86rem; color: var(--ink-soft); line-height: 1.45; margin-top: .5rem; }
+figcaption b { color: var(--ink); font-weight: 600; }
+svg.chart { width: 100%; min-width: 520px; height: auto; display: block; background: var(--panel); border: 1px solid var(--rule); }
+svg.diagram { width: 100%; min-width: 860px; height: auto; display: block; background: var(--panel); border: 1px solid var(--rule); }
+svg text { font-family: var(--font-ui); fill: var(--ink); }
+svg .tick { font-size: 11px; fill: var(--ink-soft); font-variant-numeric: tabular-nums; }
+svg .lab { font-size: 12px; fill: var(--ink-soft); }
+svg .note { font-size: 11px; fill: var(--ink-soft); }
+svg .grid { stroke: var(--rule); stroke-width: 1; }
+svg .axis { stroke: var(--ink-soft); stroke-width: 1; }
+svg .zero { stroke: var(--ink-soft); stroke-width: 1; }
+svg .ref { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 4; }
+svg .band { fill: var(--band); }
+svg .s.lehami { stroke: var(--lehami); } svg .s.lewm { stroke: var(--lewm); } svg .s.lewm0 { stroke: var(--lewm0); }
+svg .s.j0 { stroke: var(--j0); } svg .s.proj { stroke: var(--proj); }
+svg circle.truth { fill: var(--truth); }
+.legend { font-family: var(--font-ui); font-size: .82rem; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: .5rem; }
+.legend .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: .4rem; }
+.sw.lehami { background: var(--lehami); } .sw.lewm { background: var(--lewm); } .sw.lewm0 { background: var(--lewm0); }
+.sw.j0 { background: var(--j0); } .sw.proj { background: var(--proj); } .sw.truth { background: var(--truth); height: 8px; width: 8px; border-radius: 50%; }
+/* diagram */
+.diagram .box { fill: var(--panel); stroke: var(--ink-soft); stroke-width: 1.2; }
+.diagram .box.h { stroke: var(--lehami); stroke-width: 1.6; } .diagram .box.w { stroke: var(--lewm); stroke-width: 1.6; }
+.diagram .inst { fill: none; stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 4 4; }
+.diagram .inst.new { stroke: var(--ok); stroke-width: 1.4; }
+.diagram .flow { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.diagram .dash { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 4; fill: none; }
+.diagram .t { font-size: 13px; font-weight: 600; } .diagram .d { font-size: 11.5px; fill: var(--ink-soft); }
+.diagram .mk { fill: var(--bad); } .diagram .mkt { fill: var(--panel); font-size: 12px; font-weight: 600; }
+.diagram .head { fill: var(--ink); } .diagram .lh { fill: var(--lehami); font-weight: 600; font-size: 11.5px; } .diagram .lw { fill: var(--lewm); font-weight: 600; font-size: 11.5px; }
+table { border-collapse: collapse; font-family: var(--font-ui); font-size: .86rem; width: 100%; min-width: 620px; font-variant-numeric: tabular-nums; }
+th, td { padding: .42rem .6rem; border-bottom: 1px solid var(--rule); text-align: right; vertical-align: top; }
+thead th { font-weight: 600; color: var(--ink-soft); font-size: .78rem; line-height: 1.3; vertical-align: bottom; }
+th[scope="row"], td.l, thead th.l { text-align: left; font-weight: 500; }
+tr.r-a0q th[scope="row"] { box-shadow: inset 3px 0 0 var(--lehami); padding-left: .8rem; }
+tr.r-b0s th[scope="row"] { box-shadow: inset 3px 0 0 var(--lewm); padding-left: .8rem; }
+table.prose td, table.prose th { text-align: left; }
+table.prose td { font-family: var(--font-body); font-size: .93rem; line-height: 1.5; }
+.v { font-family: var(--font-ui); font-weight: 600; font-size: .82rem; white-space: nowrap; }
+.v.ok { color: var(--ok); } .v.warn { color: var(--warn); } .v.bad { color: var(--bad); }
+.formula { font-family: var(--font-body); font-style: italic; text-align: center; margin: 1rem 0; font-size: 1.05rem; overflow-x: auto; }
+.formula .rm { font-style: normal; }
+.prop { border-left: 3px solid var(--rule); padding: .1rem 0 .1rem 1rem; margin: 1.1rem 0; }
+.prop b.n { font-family: var(--font-ui); font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); display: block; }
+code { font-family: var(--font-mono); font-size: .86em; }
+ol.refs { font-size: .9rem; padding-left: 1.3rem; } ol.refs li { margin: .3rem 0; }
+ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
+.small { font-size: .9rem; color: var(--ink-soft); }
+</style>
+
+<div class="wrap">
+<header class="paper">
+  <div class="kicker">SLD · jalon J1 · regard indépendant</div>
+  <h1>Conserver le volume n’empêche pas d’étirer : pourquoi LeHami ne lève pas le pendule faible</h1>
+  <div class="byline">Demandé par Captain · 19 novembre 2026 · dépôt <code>least-action-wm</code>, commit 1145e94, plus les mesures de ce document (non commitées) · tout est calculé sur le Mac, sans dépense</div>
+</header>
+
+<div class="abstract">
+<b class="h">Résumé</b>
+J1 demandait à trois modèles du monde, appris depuis les images seules, de lever un pendule dont le moteur est trop faible pour monter d’une poussée. Les deux modèles libres (LeWM) franchissent la porte. Le modèle à forme mécanique (LeHami) tient 2 épisodes sur 4 000. Ce document cherche la cause sans passer par la sonde, juge les corrections proposées, et en propose d’autres.
+Quatre mesures donnent une chaîne de causes. À un seul pas, LeHami et son jumeau libre font la même erreur ({{os_a}} contre {{os_b}}, dans l’unité du coût). Ensuite ces erreurs n’ont pas le même sort. Celles du jumeau restent près des données. Celles de LeHami en sortent : son pas étire d’environ {{stretch_pct}} % par image dans {{npos_all}} directions, tout en conservant le volume à {{lam_sum}} près. L’étirement vient de son énergie cinétique apprise, qui a une courbure négative dans {{K_neg}} directions sur 32. Et cette énergie est déformée parce que l’impulsion, calculée par différence de quatre images, n’est plus une vitesse sur le jeu de J1. La même architecture, entraînée sur le jeu de J0, n’étire pas ({{j0_lam}} par image).
+Verdicts : ne pas lancer J2 tel quel est légitime. Allonger le déroulé supervisé de LeHami déplace le problème, puisque l’erreur est déjà là à l’intérieur des 8 pas supervisés, et ce serait une comparaison truquée si le jumeau n’y avait pas droit. Trois corrections propres sont proposées, chacune avec la prédiction qui peut la réfuter et un contrôle gratuit qui la juge avant toute dépense.
+</div>
+
+<p class="two"><b>Les deux chiffres.</b> Constats : 12 trouvés. 8 sont fermés par une mesure ; 4 restent ouverts, chacun avec sa raison (section 9). Décisions pour Captain : 3, chacune avec une recommandation (section 8).</p>
+
+<h2><span class="num">1</span>Le problème, sur un exemple</h2>
+<p>Prenez une boule de pâte à modeler et roulez-la en boudin. Son volume n’a pas changé, mais deux points qui se touchaient sont maintenant aux deux bouts. « Conserver le volume » interdit seulement de tout écraser à la fois. Cela n’interdit pas d’étirer dans une direction, à condition d’écraser dans une autre.</p>
+<p>Le prédicteur de LeHami conserve le volume de son état latent, par construction. L’idée de départ de SLD était que cette propriété garde la trace des vieilles actions : un couple donné il y a quatre secondes doit encore se lire dans l’état d’aujourd’hui, sinon le planificateur par gradient ne peut pas apprendre à pomper. La relecture critique du 15 novembre avait déjà écrit que « conserve le volume » ne veut pas dire « n’oublie pas » (constat I2). J1 montre le cas inverse, qu’on n’avait pas chiffré : le modèle n’oublie rien, il amplifie.</p>
+<p>Un étirement de {{stretch_pct}} % par image paraît petit. Sur 42 images il multiplie un écart par {{stretch42}}, sur 81 images par {{stretch81}}. Le vrai pendule, le long du même plan, multiplie un écart par {{true42}} sur 42 images. Le gradient que reçoit le planificateur est donc presque entièrement fait de directions que la physique ne contient pas.</p>
+
+<h2><span class="num">2</span>Le système complet</h2>
+<p>Le système est une boucle. Le simulateur montre des images, l’encodeur les transforme en un état latent, le planificateur déroule le prédicteur sur H images pour choisir une suite de couples, joue les six premières images, puis recommence. Les deux bras ne diffèrent que par l’état et le prédicteur.</p>
+<figure class="wide">
+<div class="scroll">
+<svg class="diagram" viewBox="0 0 940 520" role="img" aria-label="Schéma du système : simulateur, encodeur, état latent, prédicteur, planificateur, instruments">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <!-- the loop -->
+  <rect class="box" x="20" y="70" width="170" height="80"/>
+  <text class="t" x="105" y="95" text-anchor="middle">Pendule simulé</text>
+  <text class="d" x="105" y="114" text-anchor="middle">1 kg, 1 m, sans frottement</text>
+  <text class="d" x="105" y="131" text-anchor="middle">moteur 4 N·m (0,41 × le poids)</text>
+  <path class="flow" d="M190,110 L256,110" marker-end="url(#ah)"/>
+  <text class="d" x="223" y="100" text-anchor="middle">images</text>
+  <text class="d" x="223" y="127" text-anchor="middle">64 × 64</text>
+  <text class="d" x="223" y="142" text-anchor="middle">10 par s</text>
+  <rect class="box" x="258" y="70" width="160" height="80"/>
+  <text class="t" x="338" y="95" text-anchor="middle">Encodeur</text>
+  <text class="d" x="338" y="114" text-anchor="middle">convolutif + projecteur</text>
+  <text class="d" x="338" y="131" text-anchor="middle">régularisé par SIGReg</text>
+  <path class="flow" d="M418,95 L476,64" marker-end="url(#ah)"/>
+  <path class="flow" d="M418,125 L476,158" marker-end="url(#ah)"/>
+  <!-- LeHami lane -->
+  <text class="lh" x="478" y="20">LeHami (forme mécanique)</text>
+  <rect class="box h" x="478" y="28" width="200" height="70"/>
+  <text class="t" x="578" y="50" text-anchor="middle">État (q, p)</text>
+  <text class="d" x="578" y="68" text-anchor="middle">q ∈ ℝ³², lu dans une image</text>
+  <text class="d" x="578" y="85" text-anchor="middle">p = différence de q sur 4 images</text>
+  <path class="flow" d="M678,63 L716,63" marker-end="url(#ah)"/>
+  <rect class="box h" x="718" y="28" width="200" height="70"/>
+  <text class="t" x="818" y="50" text-anchor="middle">Pas de saute-mouton</text>
+  <text class="d" x="818" y="68" text-anchor="middle">énergie H = K(p) + V(q, u)</text>
+  <text class="d" x="818" y="85" text-anchor="middle">conserve le volume</text>
+  <!-- LeWM lane -->
+  <rect class="box w" x="478" y="124" width="200" height="70"/>
+  <text class="t" x="578" y="146" text-anchor="middle">État : 3 latents</text>
+  <text class="d" x="578" y="164" text-anchor="middle">z ∈ ℝ⁶⁴ pour chacune</text>
+  <text class="d" x="578" y="181" text-anchor="middle">des 3 dernières images</text>
+  <path class="flow" d="M678,159 L716,159" marker-end="url(#ah)"/>
+  <rect class="box w" x="718" y="124" width="200" height="70"/>
+  <text class="t" x="818" y="146" text-anchor="middle">Transformeur</text>
+  <text class="d" x="818" y="164" text-anchor="middle">prédit le latent suivant</text>
+  <text class="d" x="818" y="181" text-anchor="middle">aucune contrainte</text>
+  <text class="lw" x="478" y="212">LeWM (libre, le jumeau)</text>
+  <!-- planner -->
+  <rect class="box" x="478" y="262" width="440" height="96"/>
+  <text class="t" x="698" y="285" text-anchor="middle">Planificateur</text>
+  <text class="d" x="698" y="304" text-anchor="middle">gradient borné (Adam), CEM ou GRASP ; horizon H = 9, 21, 42 ou 81 images</text>
+  <text class="d" x="698" y="321" text-anchor="middle">coût = écart final au but, chaque coordonnée divisée par son écart type,</text>
+  <text class="d" x="698" y="338" text-anchor="middle">+ λ × effort ; le but est l’image du pendule immobile en haut, encodée</text>
+  <path class="flow" d="M790,196 L790,260" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <text class="d" x="782" y="224" text-anchor="end">déroule H images,</text>
+  <text class="d" x="782" y="240" text-anchor="end">reçoit le coût et son gradient</text>
+  <path class="flow" d="M478,310 L105,310 L105,152" marker-end="url(#ah)"/>
+  <text class="d" x="292" y="300" text-anchor="middle">couple u, un par bloc de 3 images</text>
+  <text class="d" x="292" y="328" text-anchor="middle">6 images jouées, puis on replanifie</text>
+  <!-- instruments -->
+  <rect class="inst" x="20" y="398" width="270" height="104"/>
+  <text class="t" x="34" y="420">Mesuré sur le vrai pendule</text>
+  <text class="d" x="34" y="439">levé, tenu 1 s, effort réel,</text>
+  <text class="d" x="34" y="456">optimum (CasADi), oracle, planchers</text>
+  <text class="d" x="34" y="487">protocole, J1</text>
+  <path class="dash" d="M50,398 L50,152"/>
+  <rect class="inst" x="310" y="398" width="290" height="104"/>
+  <text class="t" x="324" y="420">Mesuré sur le prédicteur, avec sonde</text>
+  <text class="d" x="324" y="439">fidélité des sensibilités, gramien,</text>
+  <text class="d" x="324" y="456">angle lu à chaque image</text>
+  <text class="d" x="324" y="487">protocole, J1 (règle R6)</text>
+  <rect class="inst new" x="620" y="398" width="298" height="104"/>
+  <text class="t" x="634" y="420">Mesuré sur le prédicteur, sans sonde</text>
+  <text class="d" x="634" y="439">taux d’étirement, distance aux données,</text>
+  <text class="d" x="634" y="456">erreur à un pas, réponse aux couples,</text>
+  <text class="d" x="634" y="473">courbures de K et de V</text>
+  <text class="d" x="634" y="492">ce document</text>
+  <path class="dash" d="M930,398 L930,63 L920,63"/>
+  <path class="dash" d="M918,450 L930,450 L930,398"/>
+  <path class="dash" d="M930,159 L920,159"/>
+  <!-- break points -->
+  <circle class="mk" cx="478" cy="28" r="11"/><text class="mkt" x="478" y="32.5" text-anchor="middle">1</text>
+  <circle class="mk" cx="718" cy="28" r="11"/><text class="mkt" x="718" y="32.5" text-anchor="middle">2</text>
+  <circle class="mk" cx="478" cy="262" r="11"/><text class="mkt" x="478" y="266.5" text-anchor="middle">3</text>
+</svg>
+</div>
+<figcaption><b>Figure 1. Le système, et les trois endroits où LeHami casse en J1.</b> (1) L’impulsion p n’est plus une vitesse : entre deux images le latent a trop tourné pour qu’une différence de quatre images ait un sens. (2) L’énergie cinétique K, apprise pour compenser, a une courbure négative : le pas étire. (3) Le coût lit les 64 coordonnées de l’état : l’étirement le domine, pour le gradient comme pour le CEM. Le cadre vert regroupe les mesures ajoutées par ce document.</figcaption>
+</figure>
+
+<h2><span class="num">3</span>Ce que J1 a mesuré, recompté</h2>
+<p>Avant d’interpréter, j’ai recompté les chiffres de tête depuis les 600 conditions brutes. Ils sont identiques au rapport <code>reports/j1_analyse.md</code>. LeHami : 2 épisodes tenus et 150 levés sur 4 000. LeWM jumeau (b0s) : 309 tenus. LeWM à encodeur de 3 images (b3f) : 600 tenus. Sous le gradient à 81 images, b3f tient 15 à 16 épisodes sur 20 (14 à 18 selon la graine), b0s 4,6 à 6,8, LeHami 0 aux cinq graines et sous les quatre planificateurs. J’ai aussi vérifié que les couples vont au modèle à la même échelle à l’entraînement et à l’évaluation, et que le simulateur redonne les épisodes du jeu à 2 × 10<sup>−7</sup> près.</p>
+<p>Le rapport attribue l’échec à des sensibilités fausses (cosinus de −0,10 à +0,03) et à un gramien 1,6 × 10<sup>3</sup> à 3,3 × 10<sup>6</sup> fois trop grand. Ces deux mesures passent par une sonde, un petit réseau qui lit l’angle et la vitesse dans l’état latent. Or la sonde n’a été entraînée que sur de vrais états, et les déroulés de LeHami quittent ces états (section 4.3). Au-delà d’une douzaine d’images, la sonde lit donc des états qu’elle n’a jamais vus. Les mesures qui suivent refont tout dans l’unité même du coût du planificateur, sans sonde.</p>
+
+<h2><span class="num">4</span>Diagnostic : quatre mesures, une chaîne de causes</h2>
+<p>Modèles : LeHami (a0q) aux {{n_a}} graines de J1, son jumeau b0s sur {{n_b}} graines, et les deux modèles de J0. Déroulés : le plan optimal de la vraie physique (42 images), un plan nul et un plan au hasard (81 images), depuis 5 des 20 départs du protocole ({{b_starts}} pour le jumeau, dont chaque pas coûte dix fois plus à dériver), et 5 épisodes de validation sous leurs propres couples. L’unité du coût vaut 0 pour deux états identiques et 2 pour deux états sans rapport.</p>
+
+<h3><span class="num">4.1</span>LeHami étire, son jumeau non</h3>
+<p>Le taux d’étirement se lit dans les exposants de Lyapunov : on suit, image après image, comment le prédicteur déforme un petit nuage d’états autour de son propre déroulé. Un exposant positif est une direction qui s’allonge, un négatif une direction qui s’écrase.</p>
+<figure>
+<div class="scroll">{{fig_spectre}}</div>
+<figcaption><b>Figure 2. Les 64 taux de LeHami sont symétriques autour de zéro.</b> C’est la signature d’un pas qui conserve le volume : leur somme vaut {{lam_sum}}. Mais {{npos_opt42}} d’entre eux dépassent +0,01 par image en J1, et le plus grand vaut {{lam_opt42}}. Le vrai pendule n’a que deux directions, à ±{{true_opt42}} le long de ce plan, qui passe près du sommet instable. Le LeHami de J0 (tirets) reste collé à zéro. Le jumeau LeWM a {{b_npos_txt}}, pas plus grand que celui du vrai pendule ({{b_lam_opt_max}} contre {{b_true_opt}} sur ses départs).</figcaption>
+</figure>
+<p>Sur les quatre familles de déroulés et les {{n_a}} graines, le plus grand taux de LeHami va de {{lam_all_lo}} à {{lam_all_hi}} par image, avec {{npos_all}} directions qui s’étirent. Un pendule n’a que deux directions d’état, et une seule peut s’étirer. Toutes les autres directions étirées n’ont aucun sens physique. Chez le jumeau, le plus grand taux va de {{b_lam}}, et {{b_fast}} directions sur 192 s’écrasent plus vite que 0,3 par image : il garde une poignée de directions lentes et écrase tout le reste.</p>
+
+<h3><span class="num">4.2</span>Les sensibilités grandissent au rythme de l’étirement</h3>
+<p>Je change le couple d’un bloc et je regarde de combien l’état final bouge, pour le modèle et pour le vrai pendule, dont l’état final est rendu en image puis encodé. Aucune sonde n’intervient. Cette mesure donne bien la taille des réponses. Elle donne mal leur direction : la vérité y passe par des images, donc par des pixels entiers, et l’écart de couple qu’il faut pour les faire bouger (1 N·m) est gros près du sommet instable.</p>
+<figure>
+<div class="scroll">{{fig_sens}}</div>
+<figcaption><b>Figure 3. Plus le couple est ancien, plus LeHami surestime son effet.</b> Plan nul, 81 images, échelle logarithmique. Pour le couple le plus ancien, la réponse de LeHami vaut {{oldest_zero}} fois la vraie ; celle du jumeau {{b_oldest_zero}} fois. Sur ce plan le pendule bouge de 2 à 3 pixels : la vérité n’est connue qu’à un facteur 2 ou 3 près, ce qui suffit à lire des écarts de 100 à 1 000.</figcaption>
+</figure>
+<p>La réponse de LeHami croît avec l’âge du couple à un rythme de {{rate_zero}} par image sur le plan nul et de {{rate_opt}} sur le plan optimal, du même ordre que son taux d’étirement ; la vraie croît de {{rate_true_zero}} et de {{rate_true_opt}}. Le rapport des traces à 81 images vaut {{trace_zero}} sur le plan nul et {{trace_rand}} sur le plan au hasard, contre {{b_trace_zero}} pour le jumeau. L’ordre de grandeur du rapport J1 (1,6 × 10<sup>3</sup> à 3,3 × 10<sup>6</sup>) est donc retrouvé par une voie indépendante, sans sonde.</p>
+<p>Pour la direction, ma mesure donne à LeHami un cosinus de {{cos_opt}} sur le plan optimal, comme le rapport. Pour le jumeau elle va de {{b_cos_lo}} à {{b_cos_hi}} selon le départ : haute là où son déroulé suit la vérité jusqu’au bout, nulle là où il rate la montée finale (section 4.3). Elle ne retrouve donc pas le « 0,98 à 1,00 » du rapport. Celui-ci compare des dérivées, lues par la sonde sur des états que le jumeau ne quitte pas ; il reste la référence pour la direction du jumeau.</p>
+
+<h3><span class="num">4.3</span>Même erreur au départ, sort opposé ensuite</h3>
+<figure>
+<div class="scroll">{{fig_err}}</div>
+<figcaption><b>Figure 4. Sur le déroulé le plus calme, l’erreur de LeHami s’installe dans les 8 pas supervisés et ne cesse de grandir.</b> Écart entre l’état prédit et l’encodage du vrai état, moitié « position » du coût, médiane sur les départs. Le pendule ne fait qu’osciller doucement en bas : rien dans la vraie physique n’amplifie quoi que ce soit. LeHami atteint {{err8_zero}} à la 8<sup>e</sup> image et {{err81_zero}} à la 81<sup>e</sup>. Le jumeau vaut {{b_err8_zero}} à la 8<sup>e</sup> image et {{b_err81_zero}} à la 81<sup>e</sup>.</figcaption>
+</figure>
+<p>Sur des épisodes de validation, l’erreur à un seul pas est la même pour les deux modèles : {{os_a}} pour LeHami ({{n_oa}} graines), {{os_b}} pour le jumeau ({{n_ob}} graines). La différence vient après.</p>
+<ul>
+<li><b>Les erreurs de LeHami sortent des données.</b> À la 42<sup>e</sup> image du plan optimal, son état prédit est à {{off42_opt42}} du plus proche état d’entraînement (unité du coût), et à {{off42_val}} sur les épisodes de validation. Les vrais états sont à {{offtrue}} au plus.</li>
+<li><b>Celles du jumeau restent près des données</b> ({{b_off42}} sur le plan optimal, {{b_off42_val}} en validation). Elles deviennent un retard ou une avance le long de la trajectoire. Ce décalage reste petit sur un mouvement calme et grandit sur un mouvement difficile : à la 42<sup>e</sup> image du plan optimal, l’erreur du jumeau va de {{b_err42_lo}} à {{b_err42_hi}} selon la graine et le départ, parce qu’il rate la montée finale vers le sommet dans une partie des cas ; en validation, sous des couples de ±12 N·m, {{b_err42_val}} (LeHami : {{err42_val}}). Le jumeau b0s n’est pas un bon modèle partout : il tient 6,8 épisodes sur 20, pas 20.</li>
+</ul>
+<p>Deux conséquences. D’abord le CEM échoue lui aussi avec LeHami, ce qui était resté sans explication : ce ne sont pas seulement les pentes qui sont fausses, ce sont les déroulés eux-mêmes. Ensuite l’échec n’est pas une extrapolation au-delà des 8 pas appris : à la 8<sup>e</sup> image, sur les épisodes de validation, l’erreur de LeHami vaut déjà {{err8_val_ep}}.</p>
+
+<h3><span class="num">4.4</span>D’où vient l’étirement : une énergie cinétique à courbure négative</h3>
+<p>Le pas de LeHami est un saute-mouton sur une énergie H = K(p) + V(q, u), où K et V sont deux réseaux libres. Autour d’un état, le pas se décompose en 32 modes, et chaque mode est une rotation (neutre) ou un étirement, selon le signe du produit des courbures de K et de V (section 5, proposition 2). J’ai calculé ces courbures sur de vrais états, le long du plan optimal.</p>
+<p>Résultat aux {{n_a}} graines : K a une courbure négative dans {{K_neg}} directions sur 32, V dans {{V_neg}}. Il en sort {{saddle}} modes qui étirent, de {{growth}} % par image pour le pire, et aucun mode instable par pas trop long. En mécanique, la courbure de K est l’inverse d’une masse. Une masse négative transforme le fond d’un bol en selle : la bille qu’on pousse vers le centre s’en éloigne. LeHami, tel qu’il est configuré (K libre), conserve le volume mais n’a pas la forme d’une mécanique.</p>
+<div class="tscroll">
+<table>
+<thead><tr><th class="l">Modèle</th><th>plus grand taux, plan optimal</th><th>directions étirées</th><th>plus grand taux, plan nul</th><th>rythme des réponses, plan nul</th><th>réponse au plus vieux couple ÷ vraie, plan nul</th><th>courbures négatives de K</th><th>de V</th><th>modes qui étirent</th></tr></thead>
+<tbody>{{table_seeds}}</tbody>
+</table>
+</div>
+<p class="small">Tableau 1. Une ligne par modèle. Taux par image ; « directions étirées » compte les taux au-dessus de +0,01. Les courbures et les modes sont des médianes sur 35 vrais états du plan optimal.</p>
+
+<h3><span class="num">4.5</span>Pourquoi en J1 et pas en J0 : l’impulsion n’est plus une vitesse</h3>
+<p>Le LeHami de J0 a la même architecture et les mêmes réglages. Il n’étire pas : plus grand taux de {{j0_lam}} par image, {{j0_npos}} direction au-dessus de +0,01, pire mode à {{j0_growth}} % par image. Sa K a pourtant aussi des courbures négatives ({{j0_K_neg}} sur 32), mais minuscules. Ce qui change entre J0 et J1, c’est ce que K doit rattraper.</p>
+<p>LeHami ne lit pas l’impulsion p dans l’image : il la calcule comme une différence des positions latentes q sur quatre images. Cela suppose que q bouge peu d’une image à l’autre. Un contrôle simple le teste : prédire la position suivante par « q + p », c’est-à-dire en prenant p pour une vitesse, et comparer à la prédiction la plus bête, « rien ne bouge ».</p>
+<div class="tscroll">
+<table>
+<thead><tr><th class="l">Modèle</th><th>erreur du modèle ÷ « rien ne bouge », 1 à 3 rad/s</th><th>3 à 5 rad/s</th><th>5 à 8 rad/s</th><th>« q + p » ÷ « rien ne bouge », 5 à 8 rad/s</th></tr></thead>
+<tbody>{{table_onestep}}</tbody>
+</table>
+</div>
+<p class="small">Tableau 2. Erreur à un pas sur 30 épisodes tenus à l’écart, moitié « position ». Sous 1, on fait mieux que « rien ne bouge ».</p>
+<p>En J0, « q + p » fait bien mieux que « rien ne bouge » aux grandes vitesses (rapport {{drift_j0_fast}}) : p est une vitesse. En J1, « q + p » fait {{drift_a_fast}} fois pire : p n’en est plus une. Le modèle entier n’y gagne plus grand-chose sur « rien ne bouge » (rapport {{os_a_fast}} aux grandes vitesses, contre {{os_j0_fast}} en J0 et {{os_b_fast}} pour le jumeau en J1). Et la vitesse que le modèle tire de p, la dérivée de K, n’a plus qu’un cosinus de {{K_cos}} avec p et {{K_ratio}} fois sa norme ({{n_man}} graines) : K ne décrit plus une énergie cinétique, elle rattrape une impulsion fausse.</p>
+<figure>
+<div class="scroll">{{fig_sweep}}</div>
+<figcaption><b>Figure 5. En J1, le latent tourne plus vite que le pendule.</b> On fait tourner le pendule et on mesure de combien le latent change. À 0,2 rad d’écart, la distance vaut {{d02_j0a}} pour le LeHami de J0, {{d02_a}} pour ceux de J1, {{d02_b}} pour les LeWM de J1. La levée oblige à repasser en bas à 6,3 rad/s, soit 0,63 rad par image.</figcaption>
+</figure>
+<p>La figure 5 donne la raison géométrique. Sur un tour complet, le latent du LeHami de J0 varie presque dans une seule direction (rang effectif {{rank_j0a}}), comme un cercle simple. Ceux de J1 se replient sur plusieurs directions (rang {{rank_a}} ; {{rank_b}} pour LeWM, contre {{rank_j0b}} en J0). Un latent replié change vite quand l’angle change peu, et une différence sur quatre images n’y mesure plus rien. LeWM s’en moque : son prédicteur lit trois latents et n’a besoin d’aucune vitesse calculée à la main.</p>
+<p><b>Une hypothèse sur l’origine du repli, non prouvée.</b> SIGReg pousse le latent à remplir toutes ses dimensions. Le jeu de J0 a neuf pendules différents : SIGReg a la masse et la longueur à étaler. Le jeu de J1 n’a qu’un pendule : la seule chose à étaler est l’angle, donc le latent se replie. Trois choses changent pourtant à la fois entre J0 et J1 (un seul pendule, une tige dessinée 1,4 fois plus longue, des couples de ±12 N·m au lieu de 4). Les mesures d’ici ne les séparent pas. C’est le constat ouvert n° 1.</p>
+
+<h3><span class="num">4.6</span>Un essai qui ne tranche pas</h3>
+<p>Pour savoir si la faute ne vient que des directions hors des données, j’ai remis l’état de LeHami sur les données à chaque image, en le projetant sur ses plus proches états d’entraînement. Le déroulé ne suit pas mieux la vérité le long du plan optimal : erreur de {{proj8}} à la 8<sup>e</sup> image, de {{proj42}} à la 42<sup>e</sup>. Un pas ne jette pourtant que {{kicked}} hors des données. La lecture la plus simple est que le modèle se trompe aussi le long des données, ce que dit déjà le tableau 2. Mais l’outil est grossier : l’état (q, p) de LeHami dépend aussi des couples récents, et la « surface des données » n’y a pas exactement deux dimensions. Je ne conclus rien de plus (constat ouvert n° 3).</p>
+
+<h2><span class="num">5</span>La théorie : ce que la structure garantit, et ce qu’elle ne garantit pas</h2>
+<p>Les trois propositions qui suivent sont classiques. Elles sont vérifiées ici sur machine, dans les tests du dépôt.</p>
+<div class="prop"><b class="n">Proposition 1 · Le volume ne dit rien de la stabilité</b>
+Pour un pas symplectique, les taux d’étirement vont par paires opposées : à chaque direction qui s’étire au taux λ répond une direction qui s’écrase au taux −λ. La somme est nulle (le volume), mais le pas n’est stable que si tous les taux sont nuls. Conséquence directe : un tel modèle ne peut rien amortir. Aucune erreur, de l’encodeur ou d’un pas, ne s’efface jamais ; au mieux elle se conserve. Un latent de 64 dimensions pour un pendule qui en a 2 laisse 62 directions où une erreur peut vivre.</div>
+<div class="prop"><b class="n">Proposition 2 · Les modes d’un pas de saute-mouton</b>
+Autour d’un état, notons A la courbure de K et B celle de V. Les multiplicateurs ρ du pas vérifient
+<div class="formula">ρ + 1/ρ = 2 − μ,&nbsp;&nbsp; où μ parcourt les valeurs propres de Δt² · A · B.</div>
+Un mode est une rotation, donc neutre, seulement si μ est réel et compris entre 0 et 4. Si A est définie positive, comme l’inverse d’une masse, les μ ont les signes des courbures de B : le pas n’étire que là où le potentiel est lui-même une selle, comme le vrai pendule en haut. Si A est indéfinie, le pas étire même là où le potentiel est un bol. Mesuré : {{K_neg}} courbures négatives pour K, {{V_neg}} pour V, {{saddle}} modes qui étirent.</div>
+<div class="prop"><b class="n">Proposition 3 · Le gradient hérite de l’étirement</b>
+L’effet d’un couple ancien sur l’état final est le produit des pas qui les séparent. Sa taille croît donc comme exp(λ<sub>1</sub> × âge), avec λ<sub>1</sub> le plus grand taux. La part physique de cet effet croît au rythme du vrai pendule, bien plus lent. La part utile du gradient fond comme exp(−(λ<sub>1</sub> − λ<sub>vrai</sub>) × âge) : avec les taux mesurés, il en reste quelques pour cent à 42 images et presque rien à 81. Le cosinus mesuré, proche de zéro, est ce que la proposition prédit.</div>
+<p><b>Ce que cela dit de l’idée de départ.</b> La mémoire des vieilles actions demande deux choses à la fois : ne pas écraser les deux directions physiques, et ne pas laisser grandir les autres. Conserver le volume de tout le latent garantit la première en moyenne et interdit la seconde. Le modèle libre a trouvé seul une combinaison qui marche : quelques directions lentes, toutes les autres écrasées. Sa « contraction », que la figure 4 du papier de LeHami présente comme un défaut, est ce qui le maintient près des données. La prémisse de l’affirmation 1, « le jumeau libre oublie les vieilles actions à long horizon », n’est pas soutenue sur ce système : à 81 images, ses réponses aux vieux couples gardent la bonne taille (figure 3) et, d’après le rapport J1, la bonne direction.</p>
+<p>Cela rejoint une phrase déjà écrite dans le projet de thèse : une contrainte juste peut nuire quand elle est exprimée dans des coordonnées qui ne sont pas celles du système. Ici la contrainte porte sur 64 dimensions, la physique sur 2.</p>
+
+<h2><span class="num">6</span>Verdict sur chaque correction</h2>
+<p>Les trois premières lignes sont les propositions du fil d’analyse de J1. Les suivantes sont des corrections qu’on pourrait être tenté d’essayer ; je les juge d’avance pour qu’elles ne reviennent pas par la bande.</p>
+<div class="tscroll">
+<table class="prose">
+<thead><tr><th class="l">Correction</th><th class="l">Verdict</th><th class="l">Pourquoi</th></tr></thead>
+<tbody>
+<tr><td>Ne pas lancer J2 maintenant.</td><td><span class="v ok">Légitime</span></td><td>J2 mesure l’écart LeHami moins LeWM selon le frottement. Avec LeHami à zéro partout, chaque case serait au plancher : on paierait pour un écart déjà connu. S’y ajoute un point nouveau : le témoin « frottement appris, qui doit rester à zéro sans frottement » serait mal lu. Un modèle qui ne peut rien amortir a intérêt à apprendre un frottement pour se stabiliser lui-même. À récrire avant tout J2.</td></tr>
+<tr><td>Diagnostic gratuit : R² du déroulé à 10, 20, 40 et 80 pas, gramien pas à pas, la même chose sur les 8 pas supervisés.</td><td><span class="v warn">Légitime, insuffisant</span></td><td>Ces mesures décrivent le symptôme et passent par la sonde, qui lit des états hors de ce qu’elle a appris au-delà d’une douzaine d’images. Elles ne disent pas pourquoi. Les mesures de ce document les remplacent pour l’essentiel ; le R² reste utile pour se comparer à la table 6 du papier de LeHami.</td></tr>
+<tr><td>Allonger le déroulé supervisé de LeHami de 8 à 16 ou 32 pas.</td><td><span class="v bad">Déplace le problème ; triche si LeHami seul</span></td><td>Quatre raisons. L’erreur n’est pas une extrapolation : elle vaut déjà {{err8_val_ep}} à la 8<sup>e</sup> image, à l’intérieur de ce qui est supervisé. La cause mesurée (impulsion fausse, K à courbure négative) n’est pas touchée. Même réussi jusqu’à 32 pas, le plan en demande 42 à 81. Et le protocole impose « les mêmes 8 pas supervisés » aux jumeaux : l’accorder à LeHami seul fausserait la comparaison, et l’accorder à tous transformerait l’affirmation 1 de « la structure donne la mémoire » en « la supervision donne la mémoire ». Acceptable seulement comme essai symétrique, en dernier.</td></tr>
+<tr><td>Faire lire le coût par la sonde (angle et vitesse) au lieu du latent.</td><td><span class="v bad">Triche</span></td><td>La sonde est entraînée avec l’état du simulateur. Le système ne partirait plus des images seules. Et les déroulés resteraient faux.</td></tr>
+<tr><td>Borner ou normaliser le gradient du planificateur, ajouter des départs ou du budget.</td><td><span class="v bad">Contournement</span></td><td>La taille du gradient n’est pas le problème, c’est sa direction (cosinus proche de zéro). J1 l’a déjà montré : LeHami reste à 0 aux trois niveaux de budget.</td></tr>
+<tr><td>Raccourcir l’horizon et replanifier plus souvent.</td><td><span class="v bad">Déplace le problème</span></td><td>Aucun plan ne lève le pendule en moins de 30 images : l’oracle lui-même fait 0 à 9 images. On changerait de tâche.</td></tr>
+<tr><td>Allumer le frottement appris ou la dose pour calmer LeHami.</td><td><span class="v warn">Contournement s’il n’est pas nommé</span></td><td>Présenté comme un frottement, ce serait un amortisseur déguisé. Présenté pour ce qu’il est, un amortissement des directions non physiques, c’est la correction D de la section 7, à écrire d’avance.</td></tr>
+<tr><td>Régler de nouveau LeHami seul (largeur, pas, époques) jusqu’à ce qu’il passe.</td><td><span class="v bad">Triche par essais répétés</span></td><td>Chaque essai regardé après coup est une chance de plus de passer par hasard. Acceptable seulement avec une règle écrite avant, et le même nombre d’essais pour les jumeaux.</td></tr>
+<tr><td>Passer du niveau « tenu » au niveau « levé », ou ne garder que les bonnes graines.</td><td><span class="v bad">Déplacement du but</span></td><td>Le niveau a été gelé à la tâche 6. LeHami est d’ailleurs au niveau du hasard pour « levé » aussi.</td></tr>
+<tr><td>Revenir à un jeu de données varié, comme en J0.</td><td><span class="v ok">Légitime, à écrire d’avance</span></td><td>Le jeu de J1 est un choix du protocole, pas du papier de LeHami, et c’est sur lui que l’impulsion casse. Le rendre varié pour tous les bras remet LeHami dans le régime où il a été publié. Mais ce n’est pas une garantie : le LeHami de J0 est stable et ses réponses aux couples restaient douteuses (clôture de J0 : cosinus de −0,95 le long du plan optimal, une graine ; ici, sans sonde, de {{j0_cos}}). C’est la correction B de la section 7.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2><span class="num">7</span>Corrections propres</h2>
+<p>Aucune n’a été essayée : il faudrait réentraîner, donc dépenser. Chacune est une hypothèse avec la prédiction qui peut la réfuter. Elles sont rangées de la moins chère à la plus lourde. D’après la consigne de lancement de J1, 15 entraînements ont coûté environ 3 $, soit environ 0,2 $ l’un.</p>
+<div class="tscroll">
+<table class="prose">
+<thead><tr><th class="l">Correction</th><th class="l">Justification</th><th class="l">Prédiction réfutable</th><th class="l">Coût</th></tr></thead>
+<tbody>
+<tr><td><b>A. Une porte gratuite avant toute évaluation payante.</b> Trois contrôles sur le Mac pour tout modèle : à un pas, aux grandes vitesses, l’erreur vaut moins de 30 % de celle de « rien ne bouge » ; le plus grand taux d’étirement ne dépasse pas de plus de 0,05 celui du vrai pendule ; la réponse au plus vieux couple reste entre un dixième et dix fois la vraie.</td><td>Les trois sont nécessaires pour planifier par gradient (propositions 1 à 3), et aucun ne dépend d’une sonde. Les seuils sont posés après avoir vu J1 : ils valent pour la suite, pas comme preuve.</td><td>Sur les modèles de J1, la porte arrête LeHami aux trois contrôles et laisse passer le jumeau aux trois. Le LeHami de J0 passe aussi. Elle est nécessaire, pas suffisante : le jumeau passe et ne tient que 6,8 épisodes sur 20. Si un bras est arrêté par la porte et planifie bien, la porte est fausse.</td><td>0 $. Environ 15 minutes par modèle.</td></tr>
+<tr><td><b>B. Rendre au latent le régime où l’impulsion est une vitesse.</b> Trois leviers, à essayer séparément et pour tous les bras : un jeu varié (plusieurs masses et longueurs), un pas d’image de 0,05 s, ou un latent de position plus petit.</td><td>La différence finie n’est valable que si le latent bouge peu entre deux images. C’est la cause en amont de la chaîne (section 4.5).</td><td>Le rang du latent sur un tour redescend vers 1 ou 2 ; « q + p » repasse sous « rien ne bouge » ; le plus grand taux retombe vers celui de J0. Si le rang ne bouge pas avec un jeu varié, l’hypothèse SIGReg est fausse.</td><td>3 à 5 entraînements par levier, 1 $ environ. Le pas de 0,05 s double aussi le coût de l’évaluation.</td></tr>
+<tr><td><b>C. Imposer une énergie cinétique de mécanique :</b> K = ½ ‖L p‖², définie positive. L’option existe déjà dans le code de LeHami (<code>even_kinetic: quadratic</code>).</td><td>Proposition 2 : avec une K définie positive, le pas n’étire plus que là où le potentiel est une selle. Et puisque p est défini comme la vitesse de q, K n’a pas à être libre. C’est plus de structure, pas moins : le LeHami actuel n’a pas la forme d’une mécanique.</td><td>Le nombre de modes qui étirent tombe de « {{saddle}} » à « {{V_neg}} », et le plus grand taux vers celui du vrai pendule. Risque : sans B, une K rigide ne peut plus rattraper l’impulsion fausse, et l’erreur à un pas peut monter. À essayer avec et sans B.</td><td>3 à 5 entraînements, 1 $ environ.</td></tr>
+<tr><td><b>D. Un cœur mécanique et un reste amorti.</b> Conserver le volume sur un petit nombre de directions et amortir les autres, par un frottement appris, par direction.</td><td>Proposition 1 : c’est la seule structure qui garde la mémoire et efface les erreurs. C’est celle que LeWM a apprise seul (figure 2).</td><td>Le spectre du modèle montre quelques taux proches de zéro et le reste négatif ; l’amortissement appris est nul sur les deux directions physiques. S’il amortit aussi celles-là, c’est la rivale « absorption ».</td><td>Un nouveau modèle : du travail de recherche, pas une réparation. À évaluer, pas adopté.</td></tr>
+<tr><td><b>E. Déroulé supervisé plus long, pour tous les bras.</b></td><td>Entraîner sur l’horizon qu’on utilise est une pratique courante. Ne traite pas la cause.</td><td>Si le taux d’étirement de LeHami ne baisse pas, l’essai est clos.</td><td>15 entraînements plus longs. En dernier.</td></tr>
+</tbody>
+</table>
+</div>
+<p><b>Ce que J1 établit de positif, et qui ne dépend d’aucune correction.</b> Le système de Captain, c’est-à-dire le pendule faible, le coût, le planificateur par gradient et les instruments, fonctionne : l’oracle tient 20 épisodes sur 20, et un modèle appris depuis les images tient 15 à 16 épisodes sur 20 en planifiant par gradient sur 81 images, là où le CEM au même budget en tient 0,2. Ce document y ajoute un début d’explication : le modèle libre garde quelques directions lentes et écrase les autres, ce qui le tient près des données. La pièce qui échoue est le prédicteur emprunté à LeHami, dans le régime de données que le protocole lui a imposé.</p>
+
+<h2><span class="num">8</span>Les décisions qui reviennent à Captain</h2>
+<ol>
+<li><b>J2.</b> Recommandation : ne pas le lancer tel quel. Il compare LeHami à LeWM selon le frottement, et LeHami est au plancher. Si J2 revient un jour, récrire d’abord le témoin « frottement appris ».</li>
+<li><b>La porte gratuite (correction A).</b> Recommandation : l’adopter tout de suite, au journal, pour tout bras à structure. Elle ne coûte rien et aurait évité de payer l’évaluation de LeHami en J1.</li>
+<li><b>La suite pour le prédicteur à structure.</b> Deux voies honnêtes. La première : un petit lot écrit d’avance, B (jeu varié) et C (K définie positive), seuls et ensemble, 3 graines chacun, soit 9 entraînements et environ 2 $ ; puis la porte gratuite ; l’évaluation payante seulement pour ce qui passe. La seconde : clore la question du prédicteur à structure sur ce diagnostic, et recentrer l’étude sur ce qui marche. Recommandation : le petit lot. Il tranche dans les deux sens pour un prix faible, et les deux issues se publient.</li>
+</ol>
+<p><b>Pour le research statement, des propositions seulement</b> (rien n’y a été touché). La phrase sur le premier cycle, « une contrainte juste peut nuire quand elle est exprimée dans de mauvaises coordonnées », reçoit un second exemple, plus net : conserver le volume de tout le latent empêche d’amortir les directions non physiques, ce que le modèle libre apprend seul. La structure à imposer serait la neutralité sur les directions physiques, pas la conservation sur tout le latent. À ne pas écrire : « LeHami échoue ». Le résultat vaut pour un système, une configuration et un régime de données, et la même architecture est stable sur le jeu de J0.</p>
+
+<h2><span class="num">9</span>Constats ouverts et limites</h2>
+<ol>
+<li><b>La cause du repli du latent en J1 n’est pas isolée.</b> Trois choses changent à la fois entre J0 et J1. Raison : les séparer demande des entraînements (correction B).</li>
+<li><b>Un LeHami stable planifie-t-il ?</b> Celui de J0 est stable et ses réponses aux couples restent médiocres. Raison : une seule graine, un autre jeu, et le protocole de J0 ne testait pas la levée.</li>
+<li><b>L’essai de projection ne tranche pas</b> (section 4.6). Raison : l’outil est trop grossier pour l’état de LeHami.</li>
+<li><b>Le côté LeWM est peu couvert.</b> Le jumeau est mesuré sur {{n_b}} graines et {{b_starts}} départs, b3f pas du tout, et ma mesure de direction ne tranche pas pour le jumeau (section 4.2). Raison : dériver un pas de LeWM coûte dix fois plus cher sur le Mac. Les constats sur LeHami ne dépendent pas de ce point ; l’explication du succès de LeWM, elle, reste un début.</li>
+</ol>
+<p>Limites de méthode, dites une fois. Ces mesures ont été définies pendant ce regard, pas écrites d’avance : elles sont exploratoires, comme le reste de l’étude. Les taux sont à temps fini (42 à 81 images). Les courbures sont locales. Les comparaisons entre J0 et J1 ne portent que sur des nombres sans unité (taux, rapports), car l’unité du coût n’est pas la même pour deux modèles. Les chiffres de J1 ont été recomptés au niveau « levé » et « tenu », pas au niveau de chaque mesure par épisode. Aucune correction n’a été essayée.</p>
+
+<h2><span class="num">10</span>Reproduire</h2>
+<p>Mesures : <code>scripts/regard_stabilite.py</code> (quatre modes : la mesure principale, <code>onestep</code>, <code>sweep</code>, <code>manifold</code>), résultats bruts dans <code>runs/regard_j1/</code>. Définitions : <code>src/least_action_wm/metrics/stability.py</code>. Tests dans les deux sens : <code>tests/test_stability.py</code>, 9 tests ; chaque lecture y passe sur un cas dont la réponse est connue et échoue sur une version fausse (par exemple, un calcul des taux sans réorthogonalisation annonce deux directions qui s’étirent là où le volume est conservé). Chiffres de ce document : <code>reports/regard_j1_resume.py</code> puis <code>reports/regard_j1_page.py</code> ; aucun n’est tapé à la main. Durée : environ 15 minutes par modèle LeHami sur le Mac, 30 pour un LeWM.</p>
+
+<h2>Références</h2>
+<ol class="refs">
+<li>Rapport d’analyse de J1, <code>reports/j1_analyse.md</code>, et règles de lecture, <code>JOURNAL.md</code>, 18 et 19 novembre 2026.</li>
+<li>Protocole SLD, 15 novembre 2026, <code>PhD_World_Models_JEPA/sld/PROTOCOLE_SLD_2026-11-15.md</code>.</li>
+<li>Relecture critique du socle, 15 novembre 2026, constats I2 (« conserve le volume » ne veut pas dire « n’oublie pas ») et I3.</li>
+<li>LeHami, Hamiltonian JEPA, <a href="https://arxiv.org/abs/2610.15267">arXiv:2610.15267</a>, et son code (<code>ham_flow.py</code>, <code>builders.py</code>).</li>
+<li>Chen, Zhang, Arjovsky, Bottou, <i>Symplectic Recurrent Neural Networks</i>, ICLR 2020, <a href="https://arxiv.org/abs/1909.13334">arXiv:1909.13334</a> : le saute-mouton séparable repris par LeHami.</li>
+<li>Hairer, Lubich, Wanner, <i>Geometric Numerical Integration</i>, Springer, 2006 : stabilité linéaire du saute-mouton et symétrie du spectre des applications symplectiques (cité de mémoire, à rouvrir avant toute publication).</li>
+<li>GRASP, <a href="https://arxiv.org/abs/2602.00475">arXiv:2602.00475</a> ; Aim Short to Reach Far, <a href="https://arxiv.org/abs/2609.30036">arXiv:2609.30036</a>.</li>
+</ol>
+</div>

@@ -6,7 +6,8 @@ from statistics import median
 from least_action_wm.run.bench import SPEED
 from least_action_wm.run.pod_job import ANSI, VAL, diverged, val_losses
 
-HOURS = {"a0q": 1.17, "b0s": 1.41, "b3f": 2.45}
+HOURS = {"a0q": 1.17, "b0s": 1.41, "b3f": 2.45,
+         "a0qK": 1.17}  # J1-bis: not measured, a0q's time (only balances the cards)
 
 
 def split_runs(runs: list[str], n_cards: int) -> list[list[str]]:

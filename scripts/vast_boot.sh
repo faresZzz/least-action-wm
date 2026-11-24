@@ -59,7 +59,7 @@ done
 [ -f sld_bundle.tar.gz ] || { echo "bundle never arrived"; stop_instance; exit 1; }
 stamp bundle_received
 tar xzf sld_bundle.tar.gz || { stop_instance; exit 1; }
-mkdir -p /workspace/home/datasets && mv -f weak_pendulum.h5 /workspace/home/datasets/ 2>/dev/null
+mkdir -p /workspace/home/datasets && mv -f weak_pendulum*.h5 /workspace/home/datasets/ 2>/dev/null
 python3 -m pip install -q uv==0.11.7 || python3 -m pip install -q --break-system-packages uv==0.11.7 || { stop_instance; exit 1; }
 stamp uv_ready
 cd "/workspace/app/${SLD_WORKDIR:-.}" || { stop_instance; exit 1; }

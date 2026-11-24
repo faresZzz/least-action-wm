@@ -43,6 +43,8 @@ def make_bundle(dest: Path, extra: dict | None = None) -> Path:
         for p in ("third_party/LeHami", "third_party/stable-worldmodel", "src", "configs", "pyproject.toml", "uv.lock"):
             tar.add(ROOT / p, arcname=p, filter=keep)
         tar.add(ROOT / "data" / "weak_pendulum.h5", arcname="weak_pendulum.h5")
+        if (ROOT / "data" / "weak_pendulum_varie.h5").exists():  # J1-bis (stage J1b)
+            tar.add(ROOT / "data" / "weak_pendulum_varie.h5", arcname="weak_pendulum_varie.h5")
         for arcname, path in (extra or {}).items():
             tar.add(path, arcname=arcname)
     return dest

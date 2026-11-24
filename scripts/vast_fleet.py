@@ -30,7 +30,7 @@ def card_cap(a):
 def child_command(a, fleet_id, runs, skip=()):
     command = [sys.executable, str(ROOT / "scripts/vast_run.py"), "go", "--fleet", fleet_id,
                "--gpu", a.gpu, "--runs", ",".join(runs), "--k", str(a.k), "--hours", str(a.hours),
-               "--max-cost", str(card_cap(a))]
+               "--max-cost", str(card_cap(a)), "--stage", getattr(a, "stage", "J1")]
     if getattr(a, "extra", None):
         command += ["--extra", *a.extra]  # Hydra overrides: trials only, J1 keeps LeHami's configuration
     if skip:
@@ -75,7 +75,7 @@ def signal(ssh, filename, reason):
         return False
 
 
-def monitor(folder, cards, children, budget):
+def monitor(folder, cards, children, budget, stage="J1"):
     sent, decisions, sizes, changed = set(), {}, {}, {}
     cuts = {}
 
@@ -97,7 +97,7 @@ def monitor(folder, cards, children, budget):
             grew = False
             for run in card:
                 arm, seed = run.split(":")
-                key = f"J1_{arm}_s{seed}"
+                key = f"{stage}_{arm}_s{seed}"
                 path = live / "logs" / f"{key}.log" if live else None
                 try:
                     logs[run] = path.read_text(errors="replace") if path else ""
@@ -114,7 +114,7 @@ def monitor(folder, cards, children, budget):
                 record((i, "stall"), message)
             if statuses[i] not in (None, 0):
                 completed = done_runs(out)
-                relaunch += [run for run in card if f"J1_{run.split(':')[0]}_s{run.split(':')[1]}" not in completed]
+                relaunch += [run for run in card if f"{stage}_{run.replace(':', '_s')}" not in completed]
                 record((i, "exit"), f"card {i}: child failed ({statuses[i]})")
         rows = fleet.overview(cards, logs)
         over_budget = fleet.spent(instances, now) >= budget
@@ -129,7 +129,7 @@ def monitor(folder, cards, children, budget):
                 cuts.setdefault(run, row["reason"])
             if run in cuts:
                 row.update(verdict="cut", reason=cuts[run])
-            filename = "STOP_ALL" if over_budget else "KILL_J1_" + run.replace(":", "_s")
+            filename = "STOP_ALL" if over_budget else f"KILL_{stage}_" + run.replace(":", "_s")
             token = (i, filename)
             if over_budget:
                 row.update(verdict="cut", reason="fleet budget reached")
@@ -154,12 +154,13 @@ def go(a):
     if (a.cards < 1 or a.cards > len(runs) or a.k < 1 or len(set(runs)) != len(runs)
             or any(not math.isfinite(x) or x <= 0 for x in (a.hours, a.budget))):
         raise ValueError("positive resources, unique runs and at least one run per card required")
-    Job(runs=runs).to_runs()
+    stage = getattr(a, "stage", "J1")
+    Job(stage=stage, runs=runs).to_runs()
     cards = fleet.split_runs(runs, a.cards)
     fleet_id = time.strftime("%Y%m%d_%H%M%S") + f"_{time.time_ns()}"
     folder = OUT / f"fleet_{fleet_id}"
     folder.mkdir(parents=True, exist_ok=False)
-    plan = {"id": fleet_id, "cards": cards, "n_cards": a.cards, "runs": runs,
+    plan = {"id": fleet_id, "stage": stage, "cards": cards, "n_cards": a.cards, "runs": runs,
             "gpu": a.gpu, "k": a.k, "hours": a.hours,
             "budget": a.budget, "commands": [child_command(a, fleet_id, card) for card in cards]}
     (folder / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
@@ -169,7 +170,7 @@ def go(a):
     if a.dry_run:
         return
     children = start_children(folder, cards, lambda card, taken: child_command(a, fleet_id, card, taken))
-    monitor(folder, cards, children, a.budget)
+    monitor(folder, cards, children, a.budget, stage)
 
 
 def eval_command(a, fleet_id, models, skip=()):
@@ -278,7 +279,7 @@ def collect(fleet_id, dest):
     """Training results of a fleet -> dest/<arm>_s<seed>/{best.ckpt,config.yaml}, the layout eval_j1 reads."""
     folder = OUT / f"fleet_{fleet_id}"
     plan = json.loads((folder / "plan.json").read_text())
-    want = {f"J1_{r.replace(':', '_s')}": r for card in plan["cards"] for r in card}
+    want = {f"{plan.get('stage', 'J1')}_{r.replace(':', '_s')}": r for card in plan["cards"] for r in card}
     got = {}
     for i in range(len(plan["cards"])):
         out = child_out(folder / f"card{i}.log")
@@ -315,6 +316,7 @@ def main():
     launch.add_argument("--dry-run", action="store_true")
     launch.add_argument("--max-cost-card", type=float, default=None, help="worst case accepted per card (default budget / cards)")
     launch.add_argument("--extra", nargs="*", default=[])
+    launch.add_argument("--stage", default="J1", help="J1 (weak pendulum) or J1b (varied data, J1-bis)")
     ev = commands.add_parser("eval")
     ev.add_argument("--cards", type=int, required=True)
     ev.add_argument("--gpu", required=True)

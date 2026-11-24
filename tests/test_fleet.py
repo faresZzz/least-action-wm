@@ -203,6 +203,24 @@ def test_dry_run_cli_has_three_children_covering_j1(tmp_path, monkeypatch, capsy
     assert not ok(drops_seed)
 
 
+def test_dry_run_passes_the_stage_to_every_child(tmp_path, monkeypatch, capsys):
+    """J1-bis trains on stage J1b: the plan and every child must carry it, or the cards train on J1's data."""
+    cli = script("vast_fleet")
+    monkeypatch.setattr(cli, "OUT", tmp_path)
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **kw: pytest.fail("dry-run spawned a child"))
+    base = ["vast_fleet.py", "go", "--cards", "2", "--gpu", "RTX 5070 Ti", "--runs", "a0q:0,a0qK:0,a0q:1,a0qK:1",
+            "--k", "2", "--hours", "2", "--budget", "2", "--dry-run"]
+
+    def ok(argv):
+        monkeypatch.setattr(cli.sys, "argv", list(argv))
+        cli.main()
+        plan, _ = json.JSONDecoder().raw_decode(capsys.readouterr().out)
+        return plan["stage"] == "J1b" and all(cmd[cmd.index("--stage") + 1] == "J1b" for cmd in plan["commands"])
+
+    assert ok(base + ["--stage", "J1b"])
+    assert not ok(base), "without --stage the fleet must fall back to J1, which this check has to see"
+
+
 def test_sibling_filter_preserves_own_and_unrelated_instances():
     launcher = script("vast_run")
     rows = [dict(id=1, label="sld-fleet-abc-old"), dict(id=2, label="sld-fleet-other-old"),

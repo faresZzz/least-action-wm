@@ -33,10 +33,15 @@ ARMS = {  # arm -> (LeHami experiment config, model name), configurations taken 
     "a0q": ("phase2_lehami_sg_sep_conv_w1_swingup_exp079_a0q", "lehami_sg_sep_sreg_q_ms_conv"),
     "b0s": ("phase0_lewm_ms_conv_w1_swingup_exp072_b0s", "lewm_ms_conv"),
     "b3f": ("phase0_lewm_ms_conv_w3_free_swingup_exp099_b3f", "lewm_ms_conv"),
+    "a0qK": ("phase2_lehami_sg_sep_conv_w1_swingup_exp079_a0q", "lehami_sg_sep_sreg_q_ms_conv"),  # J1-bis, arms K/VK
+}
+ARM_OVERRIDES = {  # arm -> Hydra overrides that define it (J1-bis, JOURNAL 23/11); every other arm: none
+    "a0qK": ["+model.ham_flow.even_kinetic=quadratic"],  # K = 1/2 ||L p||^2, LeHami's own option
 }
 DATA = {  # stage -> (dataset name under $STABLEWM_HOME/datasets, episode split manifest)
     "J0": ("pendulum_swingup", LEHAMI / "data" / "split_pendulum_swingup_episode_srnn_K80_val.15_seed42.json"),
     "J1": ("weak_pendulum", ROOT / "configs" / "split_weak_pendulum_episode_srnn_K80_val.15_seed42.json"),
+    "J1b": ("weak_pendulum_varie", ROOT / "configs" / "split_weak_pendulum_varie_episode_srnn_K80_val.15_seed42.json"),
 }
 DEVICE = {  # Hydra overrides per machine; "gpu" keeps LeHami's own defaults (bf16-mixed: Ampere or newer)
     "gpu": [],
@@ -69,6 +74,12 @@ class Run:
 RUNS = {  # protocol, "Graines, tailles et budget": J0 seed 0 for LeHami and LeWM, J1 5 seeds for the 3 models
     "J0": [Run("J0", a, 0) for a in ("a0q", "b0s")],
     "J1": [Run("J1", a, s) for a in ("a0q", "b0s", "b3f") for s in range(5)],
+    "J1b": [Run("J1b", a, s) for a in ("a0q", "a0qK") for s in range(3)],  # J1-bis arms V and VK (varied data)
+}
+J1BIS = {  # J1-bis (JOURNAL 23/11): arm -> its 3 runs; K keeps J1's data
+    "V": [Run("J1b", "a0q", s) for s in range(3)],
+    "K": [Run("J1", "a0qK", s) for s in range(3)],
+    "VK": [Run("J1b", "a0qK", s) for s in range(3)],
 }
 
 
@@ -76,7 +87,7 @@ def command(run: Run, device="gpu", resume: Path | None = None, extra=()):
     exp, _ = ARMS[run.arm]
     data, manifest = DATA[run.stage]
     cmd = [sys.executable, str(TRAIN), f"+experiment={exp}", f"data.name={data}", f"manifest={manifest}",
-           f"seed={run.seed}", f"run_suffix={run.suffix}", *DEVICE[device], *extra]
+           f"seed={run.seed}", f"run_suffix={run.suffix}", *ARM_OVERRIDES.get(run.arm, []), *DEVICE[device], *extra]
     if resume is not None:
         cmd.append(f"resume_from={resume}")
     return cmd
