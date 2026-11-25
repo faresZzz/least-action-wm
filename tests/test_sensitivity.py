@@ -149,3 +149,32 @@ def test_probe_architectures():
     from least_action_wm.metrics.sensitivity import Probe
     assert [m.out_features for m in Probe(64).net if hasattr(m, "out_features")] == [128, 128, 3]
     assert [m.out_features for m in Probe(64, (256, 256, 256)).net if hasattr(m, "out_features")] == [256, 256, 256, 3]
+
+
+def _fd_check(central_diff):
+    """Central differences of a smooth batched cost against its closed-form gradient, at 3 points."""
+    import numpy as np
+    rng = np.random.default_rng(0)
+    w = rng.normal(size=5)
+    f = lambda X: np.sin(X @ w) + (X ** 2).sum(1)  # noqa: E731
+    U = rng.normal(size=(3, 5))
+    g = np.cos(U @ w)[:, None] * w[None] + 2 * U
+    return float(np.abs(central_diff(f, U, 1e-4) - g).max())
+
+
+def test_central_diff_both_ways():
+    import numpy as np
+    from least_action_wm.metrics.sensitivity import central_diff
+    assert _fd_check(central_diff) < 1e-6
+
+    def half_step(f, U, eps):  # broken: divides by eps instead of 2 eps
+        return central_diff(f, U, eps) * 2
+
+    def rows_mixed(f, U, eps):  # broken: plus and minus rows unpacked in the wrong order
+        P, N = U.shape
+        E = np.eye(N) * eps
+        rows = np.concatenate([U[:, None] + E[None], U[:, None] - E[None]], 1).reshape(-1, N)
+        v = np.asarray(f(rows)).reshape(P, N, 2)
+        return (v[..., 0] - v[..., 1]) / (2 * eps)
+    assert _fd_check(half_step) > 0.1
+    assert _fd_check(rows_mixed) > 0.1

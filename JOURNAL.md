@@ -1336,3 +1336,21 @@ Règles et chiffres : `reports/diagnostic_cause/regles.md`, étapes 5 et 6. Scri
 
 **Reste ouvert** : pourquoi K et VK ne planifient pas alors que le score voit et que R passe sous 0,5. Piste : la pente
 du gradient (fidélité des sensibilités), mesurable gratuitement.
+
+## 2026-11-25 (soir) — pourquoi le gradient ne trouve pas le plan : préférence et pente (sur le Mac, sans dépense)
+
+Passation `.agents/notes/passation/sld-pente-gradient.md`. Règles écrites avant les chiffres, ajout horodaté et
+résultats : `reports/diagnostic_cause/regles.md`, étape 7. Script : `scripts/diagnostic_pente.py` ; `central_diff`
+ajouté à `metrics/sensitivity.py`, testé dans les deux sens (`tests/test_sensitivity.py` : vrai 3·10⁻¹⁰, mutant
+« demi-pas » 4,3).
+- **Abandon noté avant lecture** : la pente du score sur les vraies images vaut 0 par marches (rendu PIL sans
+  anticrénelage, moins d'un pixel pour une petite poussée). Remplacée par l'instrument R6(a) de J1 (sensibilités
+  ∂(θ_H, ω_H)/∂u le long de u*, sonde refaite) sur K et VK.
+- **7b (lu, contrôles tenus : b0s J1 0,989 comme en J1, mutant `signe` 0,02)** : K 0,81 « suit » (11/20 départs ≥ 0,7),
+  VK −0,02 « ne suit pas ».
+- **7a (non lu : mutant `decale` 0,55 au lieu de < 0,5)** : bruts K 0,05, VK 0, B 0, b0s J1 0,60 ; objectif(u*) ÷
+  objectif(plan du gradient) K 45, VK 6,1, B 54, b0s J1 0,67.
+
+**Ce que ça établit.** Pour K, la pente n'est pas la cause principale : ses sensibilités suivent la vraie physique.
+VK cumule une pente fausse. **Reste ouvert** : lire 7a avec un contrôle plus fort (à écrire avant) ; si K préfère bien
+son plan, la cause est l'image qu'il se fait de la fin du vrai plan (dérive sur 42 pas, étape 2).

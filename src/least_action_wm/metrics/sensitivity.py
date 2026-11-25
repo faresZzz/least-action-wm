@@ -37,6 +37,20 @@ def fidelity(J_model, J_true):
     return {"age": list(range(J_true.shape[1] - 1, -1, -1)), "cos": cos.tolist(), "ratio": ratio.tolist()}
 
 
+def central_diff(f, U, eps):
+    """Gradient of a batched scalar function f: (B, N) -> (B,) at each row of U (P, N), by central differences.
+
+    For costs that are not differentiable (true frames go through the numpy renderer); one batched call of f.
+    """
+    import numpy as np
+    U = np.asarray(U, dtype=np.float64)
+    P, N = U.shape
+    E = np.eye(N) * eps
+    rows = np.concatenate([U[:, None] + E[None], U[:, None] - E[None]], 1).reshape(-1, N)  # (P * 2N, N)
+    v = np.asarray(f(rows), dtype=np.float64).reshape(P, 2, N)
+    return (v[:, 0] - v[:, 1]) / (2 * eps)
+
+
 def logdet_per_dim(J):
     """(1/n) log|det J| in float64 (slogdet: a contracting map underflows det long before its log is meaningful)."""
     sign, la = torch.linalg.slogdet(J.double())

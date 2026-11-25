@@ -250,3 +250,77 @@ Contrôle négatif a0q J1 tenu (≤ 1). Jumeaux : à peu près inchangés (B ±1
 (VK 0,19, K 0,30) ne suffit pas : b0s J1, avec R 0,40, tient 5 à 7. R (plan optimal contre plan nul) est nécessaire,
 pas suffisant : il ne dit rien de la pente que suit le gradient entre ces deux plans. Piste suivante, non mesurée ici :
 la fidélité des sensibilités (cosinus de J1 : LeHami −0,10 contre 0,99 pour LeWM) sur K et VK.
+
+## Étape 7 — pourquoi le gradient ne trouve pas le plan : préférence et pente (écrit avant les chiffres, 25/11, 16 h 30)
+
+Demande du 25/11 (passation `.agents/notes/passation/sld-pente-gradient.md`). Gratuit, sur le Mac (2 cœurs, le pilote CTE
+tourne). Script : `scripts/diagnostic_pente.py`. Sorties : `runs/diagnostic_cause/step7_*`. Score « σ du but » pour tous
+les modèles (le même que l'étape 5). Graine 0. Mêmes 20 départs, H = 42, u* en cache (comme R et le test 2).
+Déjà fait, non refait : la préférence (b) du test 2 avec l'ancien score (VK 0,00, B 0,00, b0s J1 0,55, b3f 0,70 ; K non
+mesuré) ; la fidélité des sensibilités d'état (∂θ_H/∂u, sonde) sur les modèles de J1. Nouveau ici : la préférence sous
+« σ du but », et la pente **du coût** lui-même, celle que suit le gradient.
+
+**7a, préférence.** p = part des 20 départs où l'objectif du planificateur (score + effort, λ = 0,1) vaut moins à u* qu'au
+premier plan que le gradient a choisi en boucle fermée sous « σ du but » (étape 5, `gd_b1_H42_lam0.1`, 1re décision).
+Rapporté aussi à λ = 0 (comparable au test 2). Modèles : K, VK, B, b0s J1.
+**Lecture.** « Le modèle veut u*, la recherche échoue » si p ≥ 0,7 ; « le modèle ne veut pas u* » si p < 0,3 (aucune
+pente ne peut alors mener à u*) ; entre les deux : mixte.
+**Deux sens.** Le même calcul avec le coût de l'oracle (vraie physique, but (sin θ, cos θ, ω/ω₀)) doit donner p_oracle ≥
+0,9 (u* atteint le but, pas le plan du gradient) ; mutant `decale` (u* du départ e + 1 donné au départ e, erreur
+d'indice réaliste) : p_oracle doit tomber sous 0,5. Si l'un ne bascule pas, 7a n'est pas lu.
+
+**7b, pente.** Aux points u = α·u*, α ∈ {0 ; 0,25 ; 0,5 ; 0,75} (le chemin entre le départ chaud du gradient, 0, et u*) :
+g_préd = ∇_u Ĵ_préd(u) (autograd, exactement ce que suit le planificateur, score seul, λ = 0) ; g_vrai = ∇_u J_vrai(u),
+J_vrai = le même score sur les vraies images de fin (étape 1), en différences centrées (pas ε = 0,05 N·m par bloc, le
+rendu n'est pas dérivable) ; g_or = ∇_u du coût de l'oracle (autograd sur la vraie physique).
+Mesures (médiane sur les 20 départs et les 4 points) : **c = cos(g_préd, g_vrai)** (le prédicteur rend-il la pente du score
+vrai ?) ; à côté, cos(g_vrai, g_or) (la pente du score vrai suit-elle celle du vrai but ?) et cos(−g, u* − u) pour g_préd
+et g_vrai (la descente va-t-elle vers u* ?), rapportés sans lecture. Modèles : K, VK, B, b0s J1, b3f.
+**Lecture.** « La pente suit » si c ≥ 0,7 ; « la pente ne suit pas » si c ≤ 0,3 (le gradient est mené ailleurs que par le
+vrai score : faute du prédicteur) ; entre les deux : mixte.
+**Deux sens.** Contrôle positif : b0s J1 (qui planifie) doit lire c ≥ 0,7, sinon 7b n'est pas lu. Mutant `signe` sur b0s
+J1 (l'encodeur d'action reçoit −u : convention de signe inversée) : doit lire c ≤ 0,3. Contrôles de calcul : différences
+finies contre autograd sur Ĵ_préd et sur le coût de l'oracle, cos ≥ 0,99 ; g_vrai à ε et à ε/2, cos ≥ 0,95 (le rendu en
+pixels ne casse pas la dérivée). Un contrôle de calcul raté : le pas ε est revu et noté, avant toute lecture.
+
+**Ce que ça décide.** Si K et VK lisent « ne veut pas u* » : la recherche n'est pas en cause, la piste pente s'arrête.
+Si « veut u* » et « la pente ne suit pas » : le prédicteur égare le gradient (piste : apprendre avec K une dynamique dont
+les dérivées sont justes). Si « veut u* » et « la pente suit » : la pente vraie elle-même ne mène pas à u* (paysage),
+lu sur cos(−g_vrai, u* − u). Aucun réglage gelé ne bouge, aucune dépense.
+
+### 7b — contrôle de calcul raté et mesure de remplacement (25/11, 16 h 45, avant tout chiffre de K, VK, B, b3f)
+Premier passage sur b0s J1 seul : g_vrai vaut **exactement 0** au départ 1 pour α ≤ 0,5 (cosinus indéfini). Cause : le
+rendu (PIL, sans anticrénelage) ne bouge pas d'un pixel pour 0,05 N·m sur un bloc ; près du bas, même 0,25 N·m déplace
+la masse de moins d'un pixel. La pente du score sur les vraies images est une marche d'escalier : **g_vrai par les pixels
+est abandonné, non lu** (b0s J1, départ 0 : cosinus −0,89 ; 0,21 ; −0,62 ; −0,76, non lus).
+**Remplacement, écrit avant les chiffres.** La pente du coût se décompose en (∂score/∂état de fin) × (∂état de fin/∂u).
+La seconde partie a une vérité lisse : l'instrument R6(a) de J1 (`scripts/j1_long.py`, sonde refaite sur le jeu de J1,
+sensibilités ∂(θ_H, ω_H/ω₀)/∂u_k le long de u*, H = 42, cosinus par âge, médiane par départ puis sur les 20), appliqué à
+K et VK, qui ne l'ont jamais eu. **c_s** = médiane des 20 médianes. Références déjà au journal (J1, graine 0 à 4) : LeWM
+0,99, LeHami −0,10 ; b0s J1 graine 0 est refait ici et doit retrouver sa valeur de J1 à 0,02 près (contrôle de calcul).
+Sonde illisible (angle ≥ 0,1 rad ou ω ≥ 0,5 rad/s) : modèle rapporté, non lu.
+**Lecture** inchangée : « la pente suit » si c_s ≥ 0,7, « ne suit pas » si c_s ≤ 0,3, mixte entre.
+**Deux sens.** Mutant `signe` sur b0s J1 (même sonde) : doit lire c_s ≤ 0,3.
+À côté, sans lecture : cos(g_préd, g_or), la pente du score prédit contre celle du vrai but, sur les mêmes 4 points
+(b0s J1 donne l'échelle, puisque les deux coûts diffèrent même pour un modèle parfait).
+
+## Étape 7 — résultats (25/11, soir ; lus le 26/11) et lecture
+Sorties `runs/diagnostic_cause/step7_*.json`, script `scripts/diagnostic_pente.py`. Graine 0, score « σ du but ».
+
+**Contrôles.** Calcul : différences finies contre autograd, cos 1,00 (Ĵ_préd et oracle, tous les modèles). b0s J1 refait :
+sonde identique à J1 au chiffre près, c_s 0,989 (J1 : 0,989) → tenu. Mutant `signe` : c_s 0,02 ≤ 0,3 → tenu. **7b est lu.**
+7a : p_oracle 1,00 ≥ 0,9 → tenu ; mutant `decale` : p_oracle **0,55**, pas sous 0,5 → **raté, 7a n'est pas lu** (règle).
+Raison probable, notée sans changer la règle : le premier plan du gradient de b0s J1 rate souvent le but lui aussi, donc
+le vrai plan d'un autre départ le bat une fois sur deux ; le mutant était trop faible.
+
+**7b, pente des sensibilités le long de u*** (c_s, médiane des 20 ; quartiles ; départs ≥ 0,7) :
+K **0,81** (0,20 – 0,95 ; 11/20) → « suit » ; VK **−0,02** (−0,39 – 0,82 ; 7/20) → « ne suit pas » ; b0s J1 0,99
+(19/20). À côté, sans lecture : cos(g_préd, g_or) K 0,07, VK 0,32, b0s J1 0,77.
+**7a, lectures brutes non lues** : p (λ = 0,1 et λ = 0 identiques) K 0,05, VK 0,00, B 0,00, b0s J1 0,60. Médiane de
+objectif(u*) ÷ objectif(plan du gradient) : K 45, VK 6,1, B 54, b0s J1 0,67.
+
+**Lecture.** K : la pente suit (sur un peu plus de la moitié des départs) ; la raison de l'échec n'est donc pas d'abord la
+pente. Si 7a se confirme, le coût imaginé de K juge son propre plan bien meilleur que u* (rapport 45), ce qui rejoint la
+dérive de K sur 42 pas (étape 2) : le modèle imagine mal la fin du vrai plan. VK : la pente ne suit pas, en plus.
+**Ce que ça n'établit pas.** La préférence (7a) faute de contrôle tenu ; une seule graine. Pour lire 7a, il faut un
+mutant plus fort écrit avant (par exemple u* remplacé par −u*), à décider.
