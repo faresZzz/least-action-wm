@@ -1354,3 +1354,7 @@ ajouté à `metrics/sensitivity.py`, testé dans les deux sens (`tests/test_sens
 **Ce que ça établit.** Pour K, la pente n'est pas la cause principale : ses sensibilités suivent la vraie physique.
 VK cumule une pente fausse. **Reste ouvert** : lire 7a avec un contrôle plus fort (à écrire avant) ; si K préfère bien
 son plan, la cause est l'image qu'il se fait de la fin du vrai plan (dérive sur 42 pas, étape 2).
+- **Suite (26/11, 0 h 48, demande de Captain)** : contrôle plus fort écrit avant son chiffre (`nul`, u* lu comme plan
+  nul ; −u* écarté car miroir exact au départ 0) : p_oracle 0,15, tenu. **7a lu** : K et VK « ne veut pas u* » (0,05 et
+  0), B de même, b0s J1 mixte (0,60). La recherche n'est pas en cause ; la piste pente s'arrête. Cause restante pour K :
+  la fin du vrai plan mal imaginée (dérive sur 42 pas).

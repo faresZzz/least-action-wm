@@ -3,6 +3,7 @@
     .venv/bin/python scripts/diagnostic_pente.py K:0,VK:0,B:0,b0sJ1:0,b3f:0     # -> runs/diagnostic_cause/step7_*
     .venv/bin/python scripts/diagnostic_pente.py b0sJ1:0 signe                  # mutant: the action encoder sees -u
     .venv/bin/python scripts/diagnostic_pente.py b0sJ1:0 decale                 # mutant: u* of the next start
+    .venv/bin/python scripts/diagnostic_pente.py b0sJ1:0 nul                    # mutant: u* read as the zero plan
     .venv/bin/python scripts/diagnostic_pente.py B:0 7a                         # preference only, no probe
 
 7a: does the planner's own objective (score "sigma du but" + effort) prefer u* to the first plan the gradient chose?
@@ -111,13 +112,15 @@ def fit_probe(m, name, seed):
 
 def run(name, seed, mutant=None):
     ck, arm, *_ = MODELS[name]
-    p = make(name, seed, None if mutant in ("decale", "7a") else mutant)
+    p = make(name, seed, None if mutant in ("decale", "nul", "7a") else mutant)
     U_star = np.load(OPT_PLANS)["u"].astype(np.float64)
     if mutant == "decale":
         U_star = np.roll(U_star, -1, 0)  # start e gets the plan of start e + 1
+    if mutant == "nul":
+        U_star = np.zeros_like(U_star)  # the plan cache read empty
     f = SIGMA_RUNS / name / f"{arm}_s{seed}" / f"gd_b1_H{H}_lam{LAM}.npz"
     gd = np.load(f)["plans"][0][:, :H // HOLD] if f.exists() and mutant != "signe" else None
-    do_7b = mutant not in ("decale", "7a")  # "7a": the preference only (no probe)
+    do_7b = mutant not in ("decale", "nul", "7a")  # "7a": the preference only (no probe)
     probe, probe_val = fit_probe(p.m, name, seed) if do_7b else (None, None)
     if probe is not None:
         print(f"[step7] {name} probe {probe_val}", flush=True)

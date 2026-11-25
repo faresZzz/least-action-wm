@@ -324,3 +324,17 @@ pente. Si 7a se confirme, le coût imaginé de K juge son propre plan bien meill
 dérive de K sur 42 pas (étape 2) : le modèle imagine mal la fin du vrai plan. VK : la pente ne suit pas, en plus.
 **Ce que ça n'établit pas.** La préférence (7a) faute de contrôle tenu ; une seule graine. Pour lire 7a, il faut un
 mutant plus fort écrit avant (par exemple u* remplacé par −u*), à décider.
+
+### 7a — second contrôle négatif (26/11, 0 h 45, demande de Captain, écrit avant son chiffre)
+Le contrôle proposé, −u*, est écarté avant tout calcul : le départ 0 est au repos en bas (0, 0), où −u* est le miroir
+exact de u* et atteint le but ; et près du bas, −u* reste proche d'un plan qui monte. Il ne garantit donc pas l'échec.
+**Mutant `nul`** (u* remplacé par le plan nul, comme un cache de plans lu vide) : le pendule reste en bas, au pire coût
+de l'oracle (4/3), donc tout plan du gradient qui bouge le bat. Il doit lire p_oracle < 0,5 sur b0s J1 ; sinon 7a reste
+non lu. Seuils et mesure inchangés. Limite : les chiffres bruts de 7a (K 0,05, VK 0, B 0, b0s J1 0,60) sont déjà connus ;
+ce contrôle montre seulement que la mesure sait échouer, il ne les change pas.
+**Résultat (26/11, 0 h 48).** Mutant `nul` : p_oracle **0,15** < 0,5 → tenu ; p_oracle 1,00 sur le vrai u* → tenu.
+**7a est lu** : K 0,05 et VK 0,00 → « ne veut pas u* » ; B 0,00 « ne veut pas u* » ; b0s J1 0,60 « mixte ».
+**Lecture (règle de l'étape 7).** K et VK lisent « ne veut pas u* » : la recherche n'est pas en cause et la piste pente
+s'arrête. Leur coût imaginé juge leur propre plan bien meilleur que u* (rapport 45 pour K, 6,1 pour VK). Pour K, dont la
+pente suit, la cause est ce qu'il imagine à la fin du vrai plan (dérive sur 42 pas, étape 2) ; VK cumule les deux.
+Le jumeau B lit de même : ce n'est pas propre à LeHami sur le jeu varié.
