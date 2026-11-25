@@ -100,6 +100,10 @@ trois mesures sont lues.
 | a0q J1 | 0,160 | 1,27 | 0,47 | 7 | 2,7 | erreur d'un pas |
 | V (annexe) | 31,6 | 448 | 246 | 1 | 1,8 | échelle J_bas = 0,002 : illisible |
 
+Correction (25/11, 13 h) : pour b3f seul (retard d'une image), la boucle libre était décalée de `lag` pas ; corrigée,
+b3f donne n_libre(42 | u*) = 0,045 (au lieu de 0,09), dép_action 1,4 : le contrôle tient toujours. Les autres modèles ont
+lag = 0 et ne changent pas.
+
 Lecture :
 - a0q J1 : erreur d'un pas, t_div 7 contre 42,5 pour son jumeau b0s J1 → **propre à l'architecture** (a0q sans K).
 - K (a0q + K, mêmes données) n'a plus d'erreur d'un pas (0,010, comme b3f) : le terme K répare la carte d'un pas.
@@ -179,3 +183,70 @@ pris près du but : c'est plus d'information que le seul clip du but au repos, �
 - **K, VK** : encodeur et carte d'un pas justes ; la dérive sur 42 pas pèse, mais surtout le score actuel pondère mal
   les traits près du but. Le score « σ du but » ramène R sous 0,5 (porte), sans réentraîner. À établir en boucle fermée.
 - **Données** : pas la cause mesurée.
+
+## Étape 5 — le score « σ du but » fait-il planifier en boucle fermée ? (écrit avant les chiffres, 25/11, 12 h 10)
+
+Exploratoire : ne change aucun réglage gelé du protocole (décision de Captain). Boucle de l'évaluation telle quelle
+(`eval_j1.run_chunked`), seul σ change : `fit_sigma` sur les 200 fenêtres de la boîte du but (plancher 0,1 × médiane).
+Script `scripts/eval_sigma_but.py`, sorties `runs/diagnostic_cause/eval_sigma_but/`. Gradient, budget 1, λ = 0,1,
+H = 81 et 42, graine 0, sur le Mac.
+
+Tenus sur 20 avec le score actuel (déjà au disque) : K 0 et 0 (H81, H42) ; VK 0 et 0 ; B 0 et 1 ; b0s J1 6 et 3 ;
+a0q J1 0 et 0 ; b3f 14 et 8.
+
+**Lecture.** « Le score répare » un bras LeHami s'il tient au moins 5 épisodes sur 20 (seuil de la porte de J1) à H 81
+ou 42. Chaque LeHami est rapporté à côté de son jumeau sous le même score (VK contre B, K contre b0s J1).
+**Deux sens.** Contrôle négatif : a0q J1 (R inchangé, 1,17) doit rester à au plus 1 tenu sur 20 aux deux horizons ;
+sinon le gain vient d'autre chose que ce que R mesure. Côté positif : les jumeaux (R 0,40 → 0,18 et 0,43 → 0,18)
+doivent tenir au moins autant qu'avant.
+**Prédiction.** Au moins un des deux LeHami (K, VK) atteint 5 sur 20 à H 81.
+
+## Étape 6 — la correction par l'écart observé (papier 2611.24778) : l'écart persiste-t-il ? (écrit avant les chiffres, 25/11, 13 h)
+
+Demande de Captain (25/11, 12 h 54) : tester la correction du papier « Counterfactual World Models » (Balestriero,
+LeCun, Varaku) : à chaque replanification, ajouter au futur imaginé l'écart vu entre l'état prédit et l'état réel
+(commande « sans décalage »). Le papier prévient : sans perturbation qui persiste, elle fait perdre 4 à 15 points.
+Notre pendule n'a pas de perturbation ; l'écart serait l'erreur du modèle. D'où une mesure d'abord (6a), la boucle
+fermée ensuite seulement si 6a le permet (6b).
+
+**6a, mesure.** Le long des 20 vrais plans u* (H = 42), dans l'espace des traits et la métrique du score (actuel), pour
+k = 6, 12, …, 36 : r(k) = traits vrais à k − traits prédits à k depuis le vrai contexte à k − 6 sous les vrais couples
+(6 images = une période de replanification). Persistance :
+ρ_rés = Σ ‖r(k + 6) − r(k)‖² ÷ Σ ‖r(k + 6)‖² (somme sur k et départs ; ‖·‖ normé par σ comme le score).
+ρ_rés < 1 : réutiliser l'écart d'avant réduit l'erreur suivante ; ρ_rés ≥ 1 : il l'aggrave.
+**Lecture.** « Persistant » si ρ_rés ≤ 0,5 → 6b. « Non persistant » si ρ_rés ≥ 1 → on abandonne la correction.
+Entre les deux : on rapporte, sans 6b.
+**Modèles.** K, VK, B, b0s J1, b3f (graine 0).
+**Deux sens.** Mutants sur B : `biais` (le prédicteur ajoute un décalage fixe à chaque pas, erreur persistante par
+construction) → doit lire ρ_rés ≤ 0,5 ; `bruit` (bruit indépendant à chaque pas, même taille que le biais) → doit lire
+ρ_rés ≥ 1. Si l'un ne bascule pas, la mesure n'est pas lue.
+
+**6b, boucle fermée (seulement si 6a « persistant » pour K ou VK).** Même boucle que l'étape 5 (gradient, budget 1,
+λ = 0,1, H 81 et 42), avec la correction : à chaque décision, r = traits du contexte observé − traits que le modèle
+prédisait pour cet instant à la décision précédente (sous les couples joués) ; r est ajouté aux traits de fin dans le
+coût. Lecture : « la correction aide » si les tenus augmentent d'au moins 3 sur 20 à un horizon sans baisser de plus
+de 1 à l'autre, à score égal (le même que l'étape 5).
+
+### 6a — premier passage (25/11, 13 h 20) et ajout avant le second
+Contrôle `bruit` tenu (ρ_rés 2,01). **Contrôle `biais` raté** (1,66 au lieu de ≤ 0,5) : un décalage fixe ajouté au
+latent à chaque pas ne donne pas un écart fixe sur 6 images, car la dynamique apprise le transforme selon l'état.
+La mesure n'est donc pas lue tel quel. Lectures brutes, gardées : B 1,74 ; b3f 2,10 ; b0s J1 2,15 ; K 1,55 ; VK 1,39.
+Ajout écrit avant le second passage : contrôle positif `biais_sortie`, un décalage fixe ajouté aux traits prédits (le
+cas que la correction du papier vise : un écart de sortie qui reste). Il doit lire ρ_rés ≤ 0,5. C'est un contrôle
+faible (il passe dès que le décalage domine) : il montre seulement que la mesure voit un écart qui persiste. Seuils
+inchangés.
+**Second passage (13 h 35).** `biais_sortie` 0,26 → « persistant » (tenu) ; `bruit` 2,01 (tenu). La mesure est lue.
+Tous les modèles lisent « non persistant » : K 1,55, VK 1,39, B 1,74, b0s J1 2,15, b3f 2,10. Réutiliser l'écart d'une
+décision à la suivante augmenterait l'erreur de 40 à 115 %. **6b n'est pas lancé** (règle). Cela rejoint l'avertissement
+du papier : sans perturbation qui dure, la correction coûte de la réussite ; ici l'écart est l'erreur du modèle, qui
+change d'une décision à l'autre.
+
+## Étape 5 — résultats (fini le 25/11 après la coupure du Mac ; aucune condition relancée) et lecture
+
+Tenus sur 20 avec « σ du but » (score actuel entre parenthèses), H 42 puis H 81 :
+K 0 et 0 (0 et 0) ; VK 0 et 0 (0 et 0) ; a0q J1 0 et 0 (0 et 0) ; B 0 et 1 (1 et 0) ; b0s J1 7 et 5 (3 et 6).
+Contrôle négatif a0q J1 tenu (≤ 1). Jumeaux : à peu près inchangés (B ±1 ; b0s J1 +4 à H 42, −1 à H 81).
+**Lecture : le score ne répare pas.** Aucun LeHami n'atteint 5 sur 20 ; **prédiction réfutée**. R passé sous 0,5
+(VK 0,19, K 0,30) ne suffit pas : b0s J1, avec R 0,40, tient 5 à 7. R (plan optimal contre plan nul) est nécessaire,
+pas suffisant : il ne dit rien de la pente que suit le gradient entre ces deux plans. Piste suivante, non mesurée ici :
+la fidélité des sensibilités (cosinus de J1 : LeHami −0,10 contre 0,99 pour LeWM) sur K et VK.

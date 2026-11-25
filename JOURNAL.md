@@ -1317,3 +1317,22 @@ Règles écrites avant chaque chiffre, résultats et lectures : `reports/diagnos
 **Ce que ça établit.** Une cause par bras : V l'encodeur, a0q l'architecture sans K, K et VK la pondération du score
 près du but. Les données ne sont pas en cause. **Reste ouvert** : la boucle fermée de K et VK avec le score « σ du but »
 (gratuite sur le Mac), et la décision de Captain sur ce score, qui voit 200 clips proches du but au lieu d'un.
+
+### Suite du 25/11 : score « σ du but » en boucle fermée, et correction du papier 2611.24778
+Règles et chiffres : `reports/diagnostic_cause/regles.md`, étapes 5 et 6. Scripts : `scripts/eval_sigma_but.py`,
+`scripts/diagnostic_cause.py` (step6). Le Mac a été coupé pendant l'étape 5 ; toutes les conditions étaient déjà au disque.
+- **Étape 5 (boucle fermée, gradient, budget 1, λ 0,1, graine 0).** Avec « σ du but » : K 0/20 et 0/20, VK 0 et 0
+  (H 42, H 81) ; témoin a0q J1 0 et 0 ; jumeaux B 0 et 1, b0s J1 7 et 5 (avant : 1 et 0 ; 3 et 6). Le score ne répare
+  pas LeHami ; R ≤ 0,5 est nécessaire, pas suffisant.
+- **Papier « Counterfactual World Models »** (Balestriero, LeCun, Varaku, 18/11), texte principal lu en entier (pas
+  les annexes). Déjà au journal : R mesure le contraste d'action, la porte ne dit pas la planification, le repliement
+  de l'encodeur de V. Nouveau : la correction par l'écart observé (commande « sans décalage »), demandée par Captain
+  (12 h 54). **Étape 6a** : l'écart à 6 images persiste-t-il d'une décision à la suivante ? Contrôles `bruit` 2,01 et
+  `biais_sortie` 0,26 tenus (le premier `biais`, injecté dans la dynamique, a raté : 1,66, noté). Tous les modèles :
+  ρ_rés 1,39 à 2,15, non persistant → réutiliser l'écart aggraverait l'erreur ; 6b non lancé, comme le papier le
+  prévoit sans perturbation qui dure.
+- Correction : la boucle libre de l'étape 2 était décalée de `lag` pas pour b3f seul ; corrigée, b3f 0,045 au lieu de
+  0,09, lecture inchangée.
+
+**Reste ouvert** : pourquoi K et VK ne planifient pas alors que le score voit et que R passe sous 0,5. Piste : la pente
+du gradient (fidélité des sensibilités), mesurable gratuitement.

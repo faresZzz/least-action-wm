@@ -132,10 +132,12 @@ def step2(name, seed, mutant=None, H=42):
             wins = [seq[o + k - nf + 1:o + k + 1] for k in range(H + 1)]
             ctx = p.world.contexts(wins)  # context k: latest latent at instant k
             f_true = p.m.features(ctx)
-            ut = np.concatenate([np.zeros(npast), u])  # torques with the zero past before instant 0
             # free rollout from instant 0
-            past0 = np.zeros((1, npast)) if npast else None
-            fs = _predict(p, _rows(ctx, slice(0, 1)), past0, u[None, :H + lag], [k + lag for k in range(1, H + 1)], frozen)
+            ut = np.concatenate([np.zeros(npast), u])  # torques with the zero past before instant 0
+            # context 0 holds the latent of instant 0 (frames up to instant lag): the torques of instants < lag are its
+            # past, the rollout starts at u[lag], and k steps reach the latent of instant k (fixed 25/11: was k + lag)
+            past0 = ut[None, lag:lag + npast] if npast else None
+            fs = _predict(p, _rows(ctx, slice(0, 1)), past0, u[None, lag:H + 2 * lag], list(range(1, H + 1)), frozen)
             n_free.append(np.array([dist(fs[k - 1], f_true[k:k + 1])[0] for k in range(1, H + 1)]))
             if plan == "u*":  # one step from the true context at instant k - 1
                 idx = slice(0, H)
@@ -249,6 +251,72 @@ def step4(name, seed, mutant=None):
     print(json.dumps(out), flush=True)
     return out
 
+# ---------------------------------------------------------------- step 6a: does the one-period error persist? (rules: Étape 6)
+def _mutate_predict(p, mutant):
+    """LeWM predictor mutants (step 6a controls): `biais` adds a fixed vector, `bruit` fresh Gaussian noise, to every
+    predictor output; size 0.5 x std of z per dimension. The encoder is untouched."""
+    d = p.m.d
+    amp = 0.5 * torch.as_tensor(p.m.sigma[:d], dtype=torch.float32)
+    inner = p.m.model.predict
+    if mutant == "biais":
+        b = amp * torch.as_tensor(np.random.default_rng(0).choice([-1.0, 1.0], d), dtype=torch.float32)
+        p.m.model.predict = lambda z, a: inner(z, a) + b
+    else:
+        g = torch.Generator().manual_seed(0)
+        p.m.model.predict = lambda z, a: (lambda o: o + amp * torch.randn(o.shape, generator=g, dtype=o.dtype))(inner(z, a))
+
+
+def step6(name, seed, mutant=None, H=42, P=6):
+    p = make_probe(name, seed)
+    if mutant in ("biais", "bruit"):
+        _mutate_predict(p, mutant)
+    b_out = None
+    if mutant == "biais_sortie":  # a fixed offset on the predicted features (an output error that stays), 0.5 sigma
+        D = len(p.m.sigma)
+        b_out = 0.5 * torch.as_tensor(p.m.sigma, dtype=torch.float32) * torch.as_tensor(
+            np.random.default_rng(0).choice([-1.0, 1.0], D), dtype=torch.float32)
+    tag = f"{name}_s{seed}" + (f"_{mutant}" if mutant else "")
+    lag, nf, npast = p.lag, p.nf, p.m.n_past
+    U_star = np.load(OPT_PLANS)["u"].astype(np.float64)
+    sig = lambda a: torch.clamp(torch.as_tensor(p.m.sigma, dtype=a.dtype), min=p.m.sigma_min)
+    ks = list(range(P, H - P + 1, P))  # 6, 12, ..., 36
+    num, den, per, sq, first = [], [], [], [], []
+    for e, (th0, om0) in enumerate(cl.start_states()):
+        free = simulate(th0, om0, 1.0, 1.0, DT, cl.FREE + 1, np.zeros(cl.FREE + 1))
+        u = np.concatenate([expand_blocks(torch.as_tensor(U_star[e][None]), H, HOLD)[0].numpy(), np.zeros(2 * lag + 1)])
+        x0 = torch.as_tensor(free[-1], dtype=torch.float64)
+        tr = rollout_torch(x0[0:1], x0[1:2], torch.as_tensor(u[None, :H + lag], dtype=torch.float64))[0, 1:, 0].numpy()
+        seq = np.concatenate([free[:, 0], tr])
+        o = cl.FREE + lag
+        ctx = p.world.contexts([seq[o + k - nf + 1:o + k + 1] for k in range(H + 1)])
+        f_true = p.m.features(ctx)
+        ut = np.concatenate([np.zeros(npast), u])
+        r = {}
+        for k in ks:  # P steps from the true context at instant k - P, as step 2's n_one block (shifted)
+            j = k - P
+            pasts = ut[None, j + lag:j + lag + npast] if npast else None
+            uf = u[None, j + lag:j + P + 2 * lag]
+            fp = _predict(p, _rows(ctx, slice(j, j + 1)), pasts, uf, [P])[0]
+            if b_out is not None:
+                fp = fp + b_out
+            r[k] = ((f_true[k:k + 1] - fp) / sig(fp))[0]
+        dif = sum(float(((r[k + P] - r[k]) ** 2).sum()) for k in ks[:-1])
+        nrm = sum(float((r[k + P] ** 2).sum()) for k in ks[:-1])
+        num.append(dif), den.append(nrm)
+        per.append(dif / max(nrm, 1e-30))
+        sq.append(float(np.mean([(r[k] ** 2).mean() for k in ks])))  # mean over coordinates, same units as `dist`
+        first.append(float((r[P] ** 2).mean()))
+    rho = float(sum(num) / sum(den))
+    j_down = float(p.j_true([np.zeros(nf)])[0])  # only to compare with step 2's n_free (which divides by it)
+    out = dict(model=tag, rho_res=rho, mean_r2=float(np.mean(sq)), mean_r2_k6=float(np.mean(first)),
+               median_r2_k6=float(np.median(first)), median_r2_k6_over_jdown=float(np.median(first)) / j_down, reading="persistant" if rho <= 0.5 else
+               "non persistant" if rho >= 1 else "entre les deux")
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"step6_{tag}.json").write_text(json.dumps(dict(summary=out, rho_per_start=per, mean_r2_per_start=sq,
+                                                          r2_k6_per_start=first), indent=1))
+    print(json.dumps(out), flush=True)
+    return out
+
 
 if __name__ == "__main__":
     torch.set_num_threads(4)
@@ -268,3 +336,7 @@ if __name__ == "__main__":
         for item in sys.argv[2].split(","):
             n, s, *m = item.split(":")
             step2(n, int(s), m[0] if m else None)
+    if sys.argv[1] == "step6":
+        for item in sys.argv[2].split(","):
+            n, s, *m = item.split(":")
+            step6(n, int(s), m[0] if m else None)
