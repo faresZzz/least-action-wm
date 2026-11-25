@@ -1293,3 +1293,27 @@ autres 0/20). Test 2 (ρ de rang) non lisible : le contrôle positif b3f échoue
 une porte gratuite qui prédit la planification, contrairement à la porte de prédiction du 23/11.
 **Reste ouvert.** Choix de Captain : A (écrire le résultat négatif avec R, recommandé), B (R ≤ 0,5 avant toute
 dépense), C (changer ce que voit le coût).
+
+## 2026-11-25 — la cause de l'échec de LeHami, bras par bras (sur le Mac, sans dépense)
+
+Demande de Captain (25/11, 10 h 04), plan en 4 étapes validé, passation `.agents/notes/passation/sld-faire-reussir.md`.
+Règles écrites avant chaque chiffre, résultats et lectures : `reports/diagnostic_cause/regles.md`. Script :
+`scripts/diagnostic_cause.py` (step1-4). Données : `runs/diagnostic_cause/`. Graine 0 sauf V (3 graines à l'étape 3).
+
+- **Étape 1, R_vrai** (le score sur les vraies images de fin, sans prédicteur). Contrôles tenus (b3f 0,08, b0s J1 0,02 ;
+  mutant `goal_down` 39,5 ; `goal_moved` 9,5 × B). V 7,3 (aveugle) ; VK 0,10, K 0,008, a0q J1 0,007 (voit) : la perte
+  est dans le prédicteur (R ÷ R_vrai de 10 à 156 ; LeWM 2 à 22).
+- **Étape 2, déroulé contre vérité.** Contrôles tenus (b3f, `no_action`, `frozen`). a0q J1 : erreur d'un pas 0,16,
+  décroche à l'image 7 (jumeau 42,5) → architecture. K : erreur d'un pas 0,010 (comme b3f), dérive sur 42 pas comme son
+  jumeau. VK : dérive sous les deux plans.
+- **Étape 4, données.** Contrôle `frozen` tenu. Zone sommet 5 % des images, erreur d'un pas de K au sommet 0,010 :
+  pas la cause.
+- **Étape 3, score.** Contrôle positif `goal_down` réparé par le but moyen ; « p seul » échoue sur B, non lu. V : aucun
+  score ne descend sous R_vrai 0,84 (3 graines) → encodeur. Score « σ du but » (σ mesuré sur 200 clips près du but) :
+  R VK 1,06 → 0,19, K 0,52 → 0,30, B 0,43 → 0,18, b3f 0,16 → 0,09 ; a0q J1 inchangé (1,17).
+- **Erreur évitée** : `torch.median` sur 20 valeurs rend la plus basse des deux du milieu ; remplacé par `np.median`
+  (les R de l'étape 3 retombent alors exactement sur ceux du test 2 et de l'étape 1).
+
+**Ce que ça établit.** Une cause par bras : V l'encodeur, a0q l'architecture sans K, K et VK la pondération du score
+près du but. Les données ne sont pas en cause. **Reste ouvert** : la boucle fermée de K et VK avec le score « σ du but »
+(gratuite sur le Mac), et la décision de Captain sur ce score, qui voit 200 clips proches du but au lieu d'un.
