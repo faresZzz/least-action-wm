@@ -34,9 +34,12 @@ ARMS = {  # arm -> (LeHami experiment config, model name), configurations taken 
     "b0s": ("phase0_lewm_ms_conv_w1_swingup_exp072_b0s", "lewm_ms_conv"),
     "b3f": ("phase0_lewm_ms_conv_w3_free_swingup_exp099_b3f", "lewm_ms_conv"),
     "a0qK": ("phase2_lehami_sg_sep_conv_w1_swingup_exp079_a0q", "lehami_sg_sep_sreg_q_ms_conv"),  # J1-bis, arms K/VK
+    "a0qKL": ("phase2_lehami_sg_sep_conv_w1_swingup_exp079_a0q", "lehami_sg_sep_sreg_q_ms_conv"),  # K, 40 unrolled steps
 }
 ARM_OVERRIDES = {  # arm -> Hydra overrides that define it (J1-bis, JOURNAL 23/11); every other arm: none
     "a0qK": ["+model.ham_flow.even_kinetic=quadratic"],  # K = 1/2 ||L p||^2, LeHami's own option
+    # KL (JOURNAL 26/11): K trained on 46-frame clips = 4 anchor + 40 unrolled + 2 tail frames (K: 8 unrolled)
+    "a0qKL": ["+model.ham_flow.even_kinetic=quadratic", "num_preds=45"],
 }
 DATA = {  # stage -> (dataset name under $STABLEWM_HOME/datasets, episode split manifest)
     "J0": ("pendulum_swingup", LEHAMI / "data" / "split_pendulum_swingup_episode_srnn_K80_val.15_seed42.json"),

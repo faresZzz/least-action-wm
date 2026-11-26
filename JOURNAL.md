@@ -1372,3 +1372,31 @@ un plafont de 5$ mais on reste vers les 3$ ».
   sa faveur. Fait vérifié : a0q et b0s s'entraînent sur 8 pas déroulés (clips de 14 et 11 images), planifient sur 42.
 - **Option 2 acceptée** : K réentraîné sur des déroulés plus longs, plafond 5 $, viser 3 $. Règles et devis écrits
   avant tout lancement, dans une entrée à part.
+
+## 2026-11-26 — essai « déroulés longs » (bras KL) : règles écrites AVANT tout entraînement ou chiffre
+
+Accord de Captain (26/11, 11 h 31, cité plus haut) : plafond 5 $, viser 3 $.
+**Bras KL** : K inchangé (a0q + `+model.ham_flow.even_kinetic=quadratic`, jeu de J1), sauf `num_preds=45` : clips de
+46 images = 4 d'ancrage + **40 pas déroulés** + 2 de queue (K : 8 déroulés), proche de l'horizon planifié (42 images).
+35 époques, graines 0, 1, 2, tout le reste comme K. Coût connu : 22 050 clips d'entraînement au lieu de 42 210 (les clips
+restent dans les 80 premières images de chaque épisode).
+**Mesures gratuites, sur le Mac, mêmes scripts et mêmes seuils que les étapes 2, 5 et 7** (graine 0, puis 1 et 2) :
+- **L1, dérive** (étape 2) : prédiction n_libre(42 | u*) < 0,5 et dép_action < 3 (K : 0,50 et 52).
+- **L2, préférence** (7a, score « σ du but ») : prédiction p ≥ 0,3, KL sort de « ne veut pas u* » (K : 0,05).
+- **L3, boucle fermée sur le Mac** (étape 5 : gradient budget 1, H 42 et 81, λ = 0,1, score actuel et « σ du but »,
+  20 départs) : prédiction au moins 5 tenus sur 20 dans une des 4 conditions (K : 0 partout ; b0s J1 : 3 à 7).
+- Contrôles refaits dans le même passage, comme aux étapes 2, 5, 7 (b3f n_libre < 0,5 ; mutant `no_action` ; a0q J1
+  ≤ 1 tenu sur 20 ; p_oracle ≥ 0,9 et mutant `nul` < 0,5). Un contrôle raté : sa mesure n'est pas lue. La porte
+  gratuite du 23/11 est mesurée et rapportée.
+**Lecture.**
+- « Les déroulés longs réparent K » si L3 tient sur au moins 2 graines sur 3. Alors seulement, évaluation payante sur la
+  grille de J1-bis (40 conditions, 3 graines, ≈ 1 $), lue comme E1 et E3 contre K et le jumeau b0s de J1.
+- « Moins de dérive, pas de planification » si L1 tient et L3 non : la lecture « le planificateur exploite l'erreur »
+  reste ouverte, une dérive plus petite ne suffit pas.
+- « Ne change rien » si L1 ne tient pas.
+**Devis** (Mac, 26/11, 60 pas MPS et 8 pas CPU, journaux `runs/essai_long/`) : un pas à 40 déroulés est 1,8 (CPU) à
+6,8 fois (MPS) plus lent qu'à 8, sur deux fois moins de clips : une époque coûte 0,9 à 3,5 fois celle de K. K de
+J1-bis ≈ 0,16 $ par entraînement (lot de 9 à 1,42 $), donc 3 graines ≈ 0,5 à 1,7 $ ; évaluation payante éventuelle
+≈ 1 $. Mémoire : 6,4 Go résidents sur CPU en fp32 contre 2,1 Go, une carte de 16 Go suffit. Sur MPS, 40 déroulés
+plantent (délai de garde de l'écran du Mac), sans effet sur une carte louée. Plafond de la flotte 5 $ ; si la
+première époque projette plus de 3 $ d'entraînement, arrêt et retour vers Captain.

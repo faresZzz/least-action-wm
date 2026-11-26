@@ -315,3 +315,22 @@ def test_bench_one_full_epoch_per_arm_in_its_own_folder(monkeypatch):
     for bad in (dict(smoke=True), dict(evaluate=True), dict(stage="J1")):
         with pytest.raises(SystemExit):
             mod.main.info.raw_f(go=True, bench=True, **bad)
+
+
+def kl_ok(run):
+    """KL (JOURNAL 26/11) = K exactly, on J1's data, plus 46-frame clips (num_preds=45: 40 unrolled steps), own dir."""
+    cmd, k = tr.command(run), tr.command(Run("J1", "a0qK", run.seed))
+    extra = [a for a in cmd if a not in k]
+    return (run.stage == "J1" and "data.name=weak_pendulum" in cmd and all(a in cmd for a in k if "run_suffix" not in a)
+            and [a for a in extra if not a.startswith("run_suffix=")] == ["num_preds=45"]
+            and run.ckpt_dir_name != Run("J1", "a0qK", run.seed).ckpt_dir_name)
+
+
+def test_long_rollout_arm(monkeypatch):
+    assert all(kl_ok(Run("J1", "a0qKL", s)) for s in range(3))
+    assert not kl_ok(Run("J1b", "a0qKL", 0)), "KL on the varied data"
+    assert not kl_ok(Run("J1", "a0qK", 0)), "K itself (8 unrolled steps)"
+    monkeypatch.setitem(tr.ARM_OVERRIDES, "a0qKL", ["num_preds=45"])
+    assert not kl_ok(Run("J1", "a0qKL", 0)), "KL without the quadratic kinetic energy"
+    monkeypatch.setitem(tr.ARM_OVERRIDES, "a0qKL", ["+model.ham_flow.even_kinetic=quadratic", "num_preds=13"])
+    assert not kl_ok(Run("J1", "a0qKL", 0)), "KL with K's clip length"
