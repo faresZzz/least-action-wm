@@ -1405,3 +1405,7 @@ première époque projette plus de 3 $ d'entraînement, arrêt et retour vers Ca
   `runs/diagnostic_cause/eval_actuel/`). Contrôle de cette voie : b0s J1 graine 0 doit y redonner son résultat de
   l'évaluation payante de J1 à ± 2 tenus près (H 42 et H 81, gradient budget 1, λ = 0,1). Sinon L3 au score actuel
   n'est pas lu (« σ du but » reste lu).
+- **Contrôle de la voie « score actuel » sur le Mac (26/11, 13 h 30, avant tout chiffre de KL)** : b0s J1 graine 0
+  tient 3/20 à H 42 (payant : 3) mais **9/20 à H 81 (payant : 6)**, écart 3 > 2 → **raté** ; a0q J1 0 et 0 (≤ 1, tenu).
+  Selon la règle, L3 au score actuel n'est pas lu ; L3 se lit au score « σ du but » seul. Raison probable, notée sans
+  changer la règle : le gradient sur CPU du Mac et sur la carte ne suit pas exactement le même chemin à H 81.
