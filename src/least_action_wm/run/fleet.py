@@ -7,7 +7,8 @@ from least_action_wm.run.bench import SPEED
 from least_action_wm.run.pod_job import ANSI, VAL, diverged, val_losses
 
 HOURS = {"a0q": 1.17, "b0s": 1.41, "b3f": 2.45,
-         "a0qK": 1.17}  # J1-bis: not measured, a0q's time (only balances the cards)
+         "a0qK": 1.17,  # J1-bis: not measured, a0q's time (only balances the cards)
+         "a0qKL": 4.1}  # KL (26/11): a0q's time x 3.5, the upper Mac estimate of 40 unrolled steps
 
 
 def split_runs(runs: list[str], n_cards: int) -> list[list[str]]:
@@ -108,7 +109,7 @@ def tableau(rows, instances, now, budget, *, alerts=(), relaunch=()):
 
 
 # ---- J1's evaluation on several cards ----
-EVAL_HOURS = {"a0q": 0.25, "b0s": 1.12, "b3f": 1.21, "a0qK": 0.25}  # L40S hours of one model's 40 conditions (devis, 17/11)
+EVAL_HOURS = {"a0q": 0.25, "b0s": 1.12, "b3f": 1.21, "a0qK": 0.25, "a0qKL": 0.25}  # L40S hours of one model's 40 conditions (devis, 17/11)
 EVAL_LINE = "[eval_j1] "
 
 
