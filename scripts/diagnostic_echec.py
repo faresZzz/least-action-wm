@@ -31,6 +31,7 @@ MODELS = {
     "VK": ("runs/vast/j1bis/J1b", "a0qK", "varie", 1.4, "runs/j1bis_eval/J1b/eval_j1"),
     "B": ("runs/vast/j1bis/J1b", "b0s", "varie", 1.4, "runs/j1bis_eval/J1b/eval_j1"),
     "K": ("runs/vast/j1bis/J1", "a0qK", "weak", 1.0, "runs/j1bis_eval/J1/eval_j1"),
+    "KD": ("runs/vast/kd", "a0qK", "weak", 1.0, "runs/kd_eval/J1/eval_j1"),  # boucle de données, étape 9
     "KL": ("runs/vast/kl", "a0qKL", "weak", 1.0, "runs/kl_eval/J1/eval_j1"),  # essai déroulés longs, 26/11
     "b3f": ("runs/vast/j1_points", "b3f", "weak", 1.0, "runs/j1_eval/eval_j1"),
     "b0sJ1": ("runs/vast/j1_points", "b0s", "weak", 1.0, "runs/j1_eval/eval_j1"),

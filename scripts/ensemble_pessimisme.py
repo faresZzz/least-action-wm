@@ -88,7 +88,8 @@ def step_ab(name, mutant=None):
             pref_oracle={f"{b:g}": bool(jo[i["u*"]] < jo[i[f"b{b:g}"]]) for b in BETAS},
             pref_alone=[bool(alone[k][i["u*"]] < alone[k][i[f"g{k}"]]) for k in g],
             j_oracle={n: float(jo[i[n]]) for n in names},
-            j_mean={n: float(C[:, i[n]].mean()) for n in names}))
+            j_mean={n: float(C[:, i[n]].mean()) for n in names},
+            j_alone=[{"u*": float(alone[k][i["u*"]]), "g": float(alone[k][i[f"g{k}"]])} for k in g]))
     share = lambda key, b: float(np.mean([q[key][b] for q in per]))
     p = {f"{b:g}": share("pref", f"{b:g}") for b in BETAS}
     beta_star = max((1.0, 3.0), key=lambda b: (p[f"{b:g}"], -b))
@@ -99,6 +100,8 @@ def step_ab(name, mutant=None):
                p=p, p_oracle={f"{b:g}": share("pref_oracle", f"{b:g}") for b in BETAS},
                p_alone=[float(np.mean([q["pref_alone"][k] for q in per])) for k in g],
                beta_star=beta_star,
+               bias_alone=[float(np.median([q["j_alone"][k]["u*"] / max(q["j_alone"][k]["g"], 1e-12) for q in per]))
+                           for k in g],
                )
     out["reading_8a"] = "désaccord localisé" if out["R"] >= 2 else "pas localisé"
     out["reading_8b"] = "ramène vers u*" if p[f"{beta_star:g}"] >= 0.3 else "ne ramène pas"

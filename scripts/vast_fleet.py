@@ -35,6 +35,8 @@ def child_command(a, fleet_id, runs, skip=()):
         command += ["--extra", *a.extra]  # Hydra overrides: trials only, J1 keeps LeHami's configuration
     if skip:
         command += ["--skip-offer", *map(str, sorted(set(skip)))]
+    if getattr(a, "ignore_instance", None):  # another thread's running instance, left alone (26/11)
+        command += ["--ignore-instance", *map(str, a.ignore_instance)]
     return command
 
 
@@ -320,6 +322,7 @@ def main():
     launch.add_argument("--max-cost-card", type=float, default=None, help="worst case accepted per card (default budget / cards)")
     launch.add_argument("--extra", nargs="*", default=[])
     launch.add_argument("--stage", default="J1", help="J1 (weak pendulum) or J1b (varied data, J1-bis)")
+    launch.add_argument("--ignore-instance", type=int, nargs="*", default=[], help="another thread's instance to leave alone")
     ev = commands.add_parser("eval")
     ev.add_argument("--cards", type=int, required=True)
     ev.add_argument("--gpu", required=True)

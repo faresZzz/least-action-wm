@@ -397,3 +397,49 @@ pas écartée : le planificateur va bien là où le modèle se trompe, mais tous
 la lecture, qui se décide sur R (règle écrite avant). Ils restent à faire si on veut l'étape complète.
 **Suite (règle)** : décision à Captain avant toute dépense. La boucle de données vise justement un biais commun (on ajoute
 au jeu les trajectoires que le planificateur joue vraiment, le modèle apprend qu'elles ne mènent pas au but).
+
+## Étape 9 — la boucle de données répare-t-elle le biais commun ? (écrit avant les chiffres, 26/11, 17 h 30)
+Feu vert : Captain (26/11, Vast autorisé dans la limite du raisonnable après les vérifications gratuites), relayé par le
+coordinateur. Script : `scripts/boucle_donnees.py`. Plafond de dépense **2 $**, coupure automatique, machine détruite.
+**Données ajoutées.** Le planificateur de chaque graine de K (gradient budget 1, λ = 0,1, score « σ du but », forme à
+échéance, réglages gelés) joue dans le vrai pendule, sans frottement comme le jeu de J1, depuis 20 départs neufs par graine
+(θ0 ± 0,3, ω0 ± 0,5, graine 9000 + k ; aucun des 20 départs de test), à H 42 et H 81 : 120 épisodes de 155 images (5
+libres + 150 jouées). Chacun est coupé en deux épisodes de 80 images ([0, 80) et [75, 155)), rendus comme le jeu de J1 :
+240 épisodes ajoutés **à l'entraînement seulement** ; validation et test inchangés (ceux de J1). Jeu `weak_pendulum_boucle`.
+**Entraînement.** Bras K (a0qK, mêmes réglages, même nombre d'époques), graines 0, 1, 2, depuis zéro, sur Vast. Bras « KD ».
+**Mesures** (Mac, mêmes scripts et seuils que KL et l'étape 8) :
+- **D1, biais** : coût prédit de u* ÷ coût prédit du premier plan du gradient (médiane des 20 départs, H 42) ; K : 718 ÷ 32
+  ≈ 22. Prédiction : < 2 sur au moins 2 graines.
+- **D2, préférence** (7a) : p ≥ 0,3 sur au moins 2 graines (K : 0,05).
+- **D3, boucle fermée « σ du but »** (gradient budget 1, H 42 et 81, 20 départs de test) : au moins 5 tenus sur 20 dans
+  une des deux horizons, sur au moins 2 graines (K : 0 partout).
+- À côté, sans lecture : dérive n_libre(42 | u*) et dép_action (étape 2) ; tenus du jeu ajouté lui-même (ce que K jouait).
+**Deux sens.**
+- Données : un épisode du jeu de J1, refait par le code de la boucle à partir de ses états et couples, redonne ses images
+  et ses couples au bit près ; mutant (angle de signe inversé au rendu) : le test échoue. Le manifeste : les nouveaux
+  épisodes sont tous en entraînement, validation et test identiques à J1 ; mutant (nouveaux épisodes mis en validation) :
+  le test échoue. Dans la suite de tests.
+- Mesures : contrôles des étapes 2, 5, 7 refaits dans le même passage (p_oracle ≥ 0,9 ; b3f n_libre < 0,5) ; un contrôle
+  raté : sa mesure n'est pas lue.
+**Lecture.**
+- « La boucle de données répare K » si D3 tient. Alors seulement : évaluation payante de la grille de J1-bis (≈ 1 $, dans
+  le plafond restant), et deuxième tour de boucle discuté.
+- « Le biais recule, la planification non » si D1 ou D2 tient et D3 non : un deuxième tour (données jouées par KD) est le
+  pas suivant naturel, à proposer avec son coût.
+- « Ne change rien » si ni D1 ni D2 ne tiennent : l'erreur n'est pas corrigée par les données jouées ; retour à Captain.
+
+## Étape 9 — résultats (26/11, soir) et lecture
+Données : 120 épisodes joués par K (aucun tenu, 1 levé), 240 épisodes ajoutés (jeu `weak_pendulum_boucle`, 1 140 épisodes,
+tests de rendu au bit près et de manifeste tenus dans les deux sens). Entraînement : une 5070 Ti Vast, 3 graines × 35
+époques, 17 h 30 – 19 h 45, **≈ 0,6 $** (plafond 2 $), instance détruite et vérifiée sur le compte.
+**Contrôle** : p_oracle 1,00 / 0,95 / 1,00 aux trois β (≥ 0,9) → tenu.
+- **D1, biais** (coût prédit de u* ÷ celui du premier plan du gradient, par graine) : **51, 58, 91** (K : ≈ 22 en
+  moyenne des graines ; KD en moyenne des graines : 2 231 ÷ 34 ≈ 66) → **non tenue**, le biais grandit.
+- **D2, préférence** : p = **0,00** sur les trois graines (K : 0,05) → **non tenue**.
+- **D3, boucle fermée « σ du but »** : **0/20 tenus** partout (H 42 et H 81, trois graines ; un seul pendule levé) → **non
+  tenue**.
+- À côté : l'ensemble KD lit comme K (R = 0,049 ; p 0 à tout β). Coût vrai des premiers plans de KD : 1,41 (≈ pendule
+  resté en bas, 4/3), contre 0,56 pour K ; le modèle les note pourtant 34. Dérive (étape 2) non mesurée.
+**Lecture (règle) : « ne change rien »**. Les données jouées par le planificateur ne corrigent pas l'erreur qui compte :
+le modèle juge toujours le vrai plan très mauvais, et il note bien un plan qui laisse le pendule en bas. Ces données ne
+passent pas par la montée de u* ; l'erreur à corriger est là, pas sur les plans joués. Retour à Captain.

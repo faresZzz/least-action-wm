@@ -45,6 +45,8 @@ def make_bundle(dest: Path, extra: dict | None = None) -> Path:
         tar.add(ROOT / "data" / "weak_pendulum.h5", arcname="weak_pendulum.h5")
         if (ROOT / "data" / "weak_pendulum_varie.h5").exists():  # J1-bis (stage J1b)
             tar.add(ROOT / "data" / "weak_pendulum_varie.h5", arcname="weak_pendulum_varie.h5")
+        if (ROOT / "data" / "weak_pendulum_boucle.h5").exists():  # data loop (stage J1D)
+            tar.add(ROOT / "data" / "weak_pendulum_boucle.h5", arcname="weak_pendulum_boucle.h5")
         for arcname, path in (extra or {}).items():
             tar.add(path, arcname=arcname)
     return dest

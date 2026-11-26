@@ -1447,3 +1447,12 @@ Règles écrites avant : `reports/diagnostic_cause/regles.md`, étape 8. Code : 
 - 8b : p = 0,05 à β = 0, 1, 3 : la pénalité ne ramène pas vers u*.
 - Lecture « non concluant » : biais commun aux trois graines (u* prédit 718, plans 32 ; vrai 0,012 contre 0,56).
 - 8c et le mutant `nul` non lancés : ils ne changent pas la lecture. Dépense 0 $. Suite : décision de Captain.
+
+## 2026-11-26 — étape 9 : boucle de données (KD), ≈ 0,6 $
+Règles écrites avant (regles.md, étape 9). Feu vert : message de Captain du 26/11 (Vast raisonnable), relayé.
+Jeu `data/weak_pendulum_boucle.h5` (J1 + 240 épisodes joués par K depuis 60 départs neufs, en entraînement seulement),
+code `src/least_action_wm/data/boucle.py`, `scripts/boucle_donnees.py`, tests `tests/test_boucle.py` ; étape `J1D` dans
+train.py ; `vast_fleet.py go --ignore-instance` (une autre machine du compte ne bloque plus le lancement, test dans les
+deux sens). Une 5070 Ti, 3 graines, 35 époques, ≈ 0,6 $, détruite. Points : `runs/vast/kd/a0qK_s{0,1,2}`.
+- D1 biais 51 / 58 / 91 (K ≈ 22) ; D2 p = 0 ; D3 0/20 tenus partout. Contrôle p_oracle ≥ 0,95 tenu.
+- Lecture « ne change rien » : l'erreur est sur le vrai plan (u*), que les données jouées ne visitent pas.

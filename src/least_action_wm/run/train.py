@@ -45,6 +45,8 @@ DATA = {  # stage -> (dataset name under $STABLEWM_HOME/datasets, episode split 
     "J0": ("pendulum_swingup", LEHAMI / "data" / "split_pendulum_swingup_episode_srnn_K80_val.15_seed42.json"),
     "J1": ("weak_pendulum", ROOT / "configs" / "split_weak_pendulum_episode_srnn_K80_val.15_seed42.json"),
     "J1b": ("weak_pendulum_varie", ROOT / "configs" / "split_weak_pendulum_varie_episode_srnn_K80_val.15_seed42.json"),
+    # J1 + the planners' closed-loop episodes (data loop, step 9): 870 train episodes, val and test as J1's
+    "J1D": ("weak_pendulum_boucle", ROOT / "configs" / "split_weak_pendulum_boucle_episode_srnn_K80_val.15_seed42.json"),
 }
 DEVICE = {  # Hydra overrides per machine; "gpu" keeps LeHami's own defaults (bf16-mixed: Ampere or newer)
     "gpu": [],
@@ -78,6 +80,7 @@ RUNS = {  # protocol, "Graines, tailles et budget": J0 seed 0 for LeHami and LeW
     "J0": [Run("J0", a, 0) for a in ("a0q", "b0s")],
     "J1": [Run("J1", a, s) for a in ("a0q", "b0s", "b3f") for s in range(5)],
     "J1b": [Run("J1b", a, s) for a in ("a0q", "a0qK") for s in range(3)],  # J1-bis arms V and VK (varied data)
+    "J1D": [Run("J1D", "a0qK", s) for s in range(3)],  # arm KD (data loop, step 9): K retrained on J1 + played episodes
 }
 J1BIS = {  # J1-bis (JOURNAL 23/11): arm -> its 3 runs; K keeps J1's data
     "V": [Run("J1b", "a0q", s) for s in range(3)],

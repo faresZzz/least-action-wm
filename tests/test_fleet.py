@@ -1,5 +1,6 @@
 """Offline fleet contracts, each rejecting a realistic mutant."""
 import importlib.util
+import argparse
 import json
 import math
 import shlex
@@ -563,3 +564,15 @@ def test_eval_rows_alert_on_a_failed_condition():
         return rows
     assert ok(f.eval_rows)
     assert not ok(traceback_only)
+
+
+def test_ignore_instance_reaches_the_card():
+    """A fleet launched beside another thread's instance names it to each card, so the card does not refuse to start.
+    Mutant (the option dropped on the way): the card command lacks it."""
+    vast_fleet = script("vast_fleet")
+    a = argparse.Namespace(gpu="RTX 5070 Ti", k=3, hours=4.0, budget=2.0, cards=1, stage="J1D", extra=[],
+                           max_cost_card=None, ignore_instance=[62720183])
+    cmd = vast_fleet.child_command(a, "f", ["a0qK:0"])
+    assert cmd[cmd.index("--ignore-instance") + 1] == "62720183"
+    a.ignore_instance = []
+    assert "--ignore-instance" not in vast_fleet.child_command(a, "f", ["a0qK:0"])
