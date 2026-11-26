@@ -25,16 +25,18 @@ def goal_box_features(m, n=200, seed=0):
     return torch.cat([m.features(m.context(list(window_at(a, b, m.n_frames, m.lag)))) for a, b in st])
 
 
-def main(models, names):
+def main(models, names, score="sigma_but"):
+    """score: "sigma_but" (sigma and floor from the goal box, step 5) or "actuel" (the frozen score, unchanged; KL 26/11)."""
     for item in models.split(","):
         name, seed = item.split(":")
         ck, arm, data, L_max, _ = MODELS[name]
         m = eval_j1.load_model(ROOT / ck, arm, int(seed), "cpu", eval_j1.train_features(*W[data]), L_max=L_max)
-        with torch.no_grad():
-            info = m.fit_sigma(goal_box_features(m))  # the only change: sigma and its floor from the goal box
-        print(f"[sigma_but] {name}:{seed} {info}", flush=True)
+        if score == "sigma_but":
+            with torch.no_grad():
+                info = m.fit_sigma(goal_box_features(m))  # the only change: sigma and its floor from the goal box
+            print(f"[sigma_but] {name}:{seed} {info}", flush=True)
         world = eval_j1.ModelWorld(m)
-        out = OUT / name
+        out = (OUT if score == "sigma_but" else OUT.parent / "eval_actuel") / name
         out.mkdir(parents=True, exist_ok=True)
         for c in eval_j1.conditions(arm, int(seed), (0.1,)):
             if c.name not in names.split(",") or eval_j1.done(out, c):
@@ -48,4 +50,4 @@ def main(models, names):
 
 if __name__ == "__main__":
     torch.set_num_threads(4)
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], *sys.argv[3:4])

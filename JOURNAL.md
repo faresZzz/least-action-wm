@@ -1400,3 +1400,8 @@ J1-bis ≈ 0,16 $ par entraînement (lot de 9 à 1,42 $), donc 3 graines ≈ 0,5
 ≈ 1 $. Mémoire : 6,4 Go résidents sur CPU en fp32 contre 2,1 Go, une carte de 16 Go suffit. Sur MPS, 40 déroulés
 plantent (délai de garde de l'écran du Mac), sans effet sur une carte louée. Plafond de la flotte 5 $ ; si la
 première époque projette plus de 3 $ d'entraînement, arrêt et retour vers Captain.
+- **Ajout avant tout chiffre de KL (26/11, 12 h 30)** : la boucle fermée au score actuel (L3) tourne sur le Mac par
+  `scripts/eval_sigma_but.py <modèles> <conditions> actuel` (même code, σ du score inchangé, sorties
+  `runs/diagnostic_cause/eval_actuel/`). Contrôle de cette voie : b0s J1 graine 0 doit y redonner son résultat de
+  l'évaluation payante de J1 à ± 2 tenus près (H 42 et H 81, gradient budget 1, λ = 0,1). Sinon L3 au score actuel
+  n'est pas lu (« σ du but » reste lu).
