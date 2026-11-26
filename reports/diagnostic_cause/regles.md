@@ -338,3 +338,62 @@ ce contrôle montre seulement que la mesure sait échouer, il ne les change pas.
 s'arrête. Leur coût imaginé juge leur propre plan bien meilleur que u* (rapport 45 pour K, 6,1 pour VK). Pour K, dont la
 pente suit, la cause est ce qu'il imagine à la fin du vrai plan (dérive sur 42 pas, étape 2) ; VK cumule les deux.
 Le jumeau B lit de même : ce n'est pas propre à LeHami sur le jeu varié.
+
+## Étape 8 — le planificateur exploite-t-il les erreurs du modèle ? Ensemble pessimiste (écrit avant les chiffres, 26/11, 16 h 40)
+Demande du 26/11 (passation `lawm-suite-apres-kl.md`). Gratuit d'abord, sur le Mac. Script : `scripts/ensemble_pessimisme.py`.
+Sorties : `runs/diagnostic_cause/step8_*` et `runs/diagnostic_cause/eval_ensemble/`. Score « σ du but » (étape 5) pour
+chaque membre. Mêmes 20 départs, u* en cache (H = 42), λ = 0,1, gradient budget 1 (réglages gelés).
+**Idée.** Trois graines de K apprennent des erreurs différentes ; si le gradient trouve un plan où le modèle se trompe,
+les graines doivent être en désaccord sur ce plan et d'accord sur u* (vraie physique, proche des données). Pénaliser le
+désaccord (pessimisme) doit alors ramener le planificateur vers ce que le modèle sait prédire.
+**Objectif de l'ensemble.** Les latents des graines ne vivent pas dans le même espace : le désaccord se mesure sur le coût.
+J̃_k(u) = coût du but du membre k × (moyenne des j_bas ÷ j_bas_k), où j_bas_k = coût de la fenêtre « pendule au repos en
+bas » pour le membre k (met les trois graines à la même échelle). J_β(u) = moyenne_k J̃_k + β · écart-type_k J̃_k (sur
+les 3 membres, ddof 0) + effort (une fois, λ = 0,1). β ∈ {0 ; 1 ; 3}. Ensemble K = K graines 0, 1, 2 ; contrôle = b0s J1
+graines 0, 1, 2.
+**8a, où est le désaccord.** Pour chaque départ et chaque membre k : g_k = premier plan du gradient avec le seul membre k
+(1re décision de la boucle, même graine du planificateur). D(u) = écart-type_k J̃_k(u). R = médiane sur (départ, membre)
+de D(g_k) ÷ D(u*). Prédiction de l'exploitation : **R ≥ 2**.
+**8b, préférence de l'ensemble.** p_β = part des 20 départs où J_β(u*) < J_β(plan_β), plan_β = premier plan du gradient
+sur J_β (même définition que 7a, appliquée à l'ensemble). Prédiction : **p_β ≥ 0,3 pour β = 1 ou 3** (K seul : 0,05).
+β* = le β ∈ {1 ; 3} au plus grand p_β (égalité : le plus petit).
+**8c, boucle fermée sur le Mac** (ou sur une machine CPU louée si le Mac est pris, même code) : ensemble K à β = 0 et β*,
+H 42 et 81, 20 départs. Prédiction : **au moins 5 tenus sur 20** à β* dans une des deux horizons, et au moins 3 de plus
+qu'à β = 0 à la même horizon.
+**Deux sens.**
+- Code : avec trois copies du même membre, D = 0 partout et J_β = le coût du membre seul pour tout β (le test passe) ;
+  mutant `ecart_lignes` (l'écart-type pris sur les lignes du lot au lieu des membres) : le test doit échouer. Dans la
+  suite de tests.
+- 8b : p_oracle (u* contre plan_β sous la vraie physique) ≥ 0,9 ; mutant `nul` (u* lu comme le plan nul) : p_oracle
+  < 0,5. Sinon 8b n'est pas lu.
+- 8c : l'ensemble b0s J1 à β* ne doit pas perdre : tenus ≥ ceux de b0s J1 graine 0 seule (étape 5 : 7 à H 42, 5 à H 81)
+  moins 2, aux deux horizons. Sinon la pénalité casse aussi un modèle qui planifie : 8c n'est pas lu comme un succès.
+**Lecture.**
+- « Exploitation établie » : R ≥ 2, p_β* ≥ 0,3 et 8c tenu (contrôle tenu). Suite : la boucle de données (remède standard).
+- « Désaccord localisé, pessimisme insuffisant » : R ≥ 2 mais 8b ou 8c non tenus. L'erreur exploitée est visible, la
+  pénalité ne suffit pas ; la boucle de données reste le remède à essayer (elle corrige l'erreur là où le planificateur va).
+- « Non concluant » : R < 2. Les graines se trompent de la même façon (biais commun, pas variance) : l'ensemble ne voit
+  pas l'erreur, ce qui n'écarte pas l'exploitation. Décision à Captain avant toute dépense.
+Dans les deux premiers cas, boucle de données : règles écrites avant son lancement, dans une entrée à part.
+- Contrôle de calcul (ajouté 16 h 50, avant tout chiffre) : la préférence de K graine 0 seule, recalculée ici avec son
+  propre premier plan, doit redonner 7a (0,05) et son plan être celui de la boucle de l'étape 5 (même graine du
+  planificateur, même lot). Sinon le calcul est revu avant toute lecture.
+
+## Étape 8 — résultats (26/11, soir) et lecture
+Ensemble K (graines 0, 1, 2), Mac, 21 min (le Mac est partagé avec le pilote CTE). Sortie `runs/diagnostic_cause/step8_K.json`.
+**Contrôles de calcul** : K graine 0 seule redonne p = 0,05 (7a : 0,05) et son premier plan est celui de la boucle de
+l'étape 5 au chiffre près (écart max 0) → tenus. Tests de l'ensemble (copies / mutant `ecart_lignes`) → tenus.
+p_oracle 1,00 aux trois β → tenu ; mutant `nul` non lancé (voir plus bas).
+**8a** : R = **0,054** (règle : ≥ 2). Le désaccord est vingt fois **plus petit** sur les plans du gradient que sur u*
+(médianes 11,9 contre 206). → « pas localisé ».
+**8b** : p = **0,05 à β = 0, 1 et 3** ; chaque graine seule 0,05. → « ne ramène pas ».
+**À côté, sans lecture** : coût prédit (moyenne des graines, à l'échelle du repos en bas = 2 604) : u* 718, plans du
+gradient 32 ; désaccord relatif (écart ÷ moyenne) u* 0,27, plans 0,33 ; coût vrai (oracle) u* 0,012, plans 0,56.
+**Lecture (règle) : « non concluant »**. Les trois graines font la **même** erreur : toutes jugent u* mauvais (718) et leurs
+plans bons (32), alors que la vraie physique dit l'inverse (0,012 contre 0,56). C'est un biais commun, pas de la variance :
+l'ensemble ne le voit pas, et la pénalité pousse même loin de u* (le désaccord y est plus grand). L'exploitation n'est
+pas écartée : le planificateur va bien là où le modèle se trompe, mais tous les modèles se trompent pareil.
+**Non lancés, et pourquoi** : 8c (boucle fermée, ≈ 3 h sur le Mac chargé) et le mutant `nul` de 8b ne peuvent pas changer
+la lecture, qui se décide sur R (règle écrite avant). Ils restent à faire si on veut l'étape complète.
+**Suite (règle)** : décision à Captain avant toute dépense. La boucle de données vise justement un biais commun (on ajoute
+au jeu les trajectoires que le planificateur joue vraiment, le modèle apprend qu'elles ne mènent pas au but).

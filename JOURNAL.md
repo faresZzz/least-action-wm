@@ -1438,3 +1438,12 @@ Contrôles du passage tenus (p_oracle 1,00 sur les trois graines ; voir graine 0
 faible), L2 et L3 non plus. Pas d'évaluation payante (règle). Ce que ça n'établit pas : l'effet des déroulés longs à
 nombre de pas d'optimisation égal (KL en fait deux fois moins que K, et son erreur d'un pas est 3 à 4 fois celle de K) ;
 la lecture « le planificateur exploite l'erreur » n'est ni confirmée ni écartée.
+
+## 2026-11-26 — étape 8 : ensemble pessimiste (3 graines de K), gratuit, sur le Mac
+Règles écrites avant : `reports/diagnostic_cause/regles.md`, étape 8. Code : `src/least_action_wm/planning/ensemble.py`,
+`scripts/ensemble_pessimisme.py`, tests `tests/test_ensemble.py` (copies passent, mutant `ecart_lignes` échoue).
+- Contrôles tenus : K graine 0 seule redonne 7a (0,05) et le plan de la boucle de l'étape 5 (écart 0) ; p_oracle 1,00.
+- 8a : R = 0,054 (≥ 2 attendu) : désaccord 20 fois plus petit sur les plans du gradient que sur u*.
+- 8b : p = 0,05 à β = 0, 1, 3 : la pénalité ne ramène pas vers u*.
+- Lecture « non concluant » : biais commun aux trois graines (u* prédit 718, plans 32 ; vrai 0,012 contre 0,56).
+- 8c et le mutant `nul` non lancés : ils ne changent pas la lecture. Dépense 0 $. Suite : décision de Captain.
