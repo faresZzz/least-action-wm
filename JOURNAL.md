@@ -1456,3 +1456,7 @@ train.py ; `vast_fleet.py go --ignore-instance` (une autre machine du compte ne 
 deux sens). Une 5070 Ti, 3 graines, 35 époques, ≈ 0,6 $, détruite. Points : `runs/vast/kd/a0qK_s{0,1,2}`.
 - D1 biais 51 / 58 / 91 (K ≈ 22) ; D2 p = 0 ; D3 0/20 tenus partout. Contrôle p_oracle ≥ 0,95 tenu.
 - Lecture « ne change rien » : l'erreur est sur le vrai plan (u*), que les données jouées ne visitent pas.
+
+## 2026-11-26 — clôture des réparations de LeHami
+Captain (26/11, 22 h 51) : « on arrête ici », pas de test « données de montée ». Rapport négatif complété (étapes 8 et
+9), page mise à jour. J2 à J5 restent reportés. Dépense du jour : KL ≈ 0,85 $ + KD ≈ 0,6 $.

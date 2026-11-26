@@ -79,15 +79,33 @@ Longer training rollouts made the long-horizon prediction worse, not better. One
 there are half as many training clips, so KL took half as many optimisation steps as K, and its one-step error is 3 to
 4 times larger.
 
+## Two more checks: is the planner exploiting model error, and does on-policy data fix it?
+
+**Pessimistic ensemble (free).** We planned with the three seeds of K together, penalising their disagreement on the
+goal cost (mean + beta x std, each seed rescaled by its own "hanging at rest" cost). If the planner exploits errors that
+differ between seeds, the seeds should disagree on the gradient's plans and agree on the optimal plan u*. The opposite
+holds: disagreement is 20 times smaller on the gradient's plans than on u* (ratio 0.054, threshold 2). All three seeds
+make the same error: they rate u* poorly (718, on a scale where hanging at rest is about 2,600) and their own plans well
+(32), while the true physics says the reverse (0.012 against 0.56). The penalty cannot see a shared error, and the
+preference for u* stays at 0.05 for every beta.
+
+**Data loop (about 0.6 USD).** K's planner was played in the true pendulum from 60 new starts, and the 240 resulting
+80-frame episodes were added to the training set only (validation and test unchanged). The three seeds were retrained
+with K's settings. Nothing improves: 0 of 20 starts held at both horizons for every seed. Each seed rates u* 51 to 91
+times worse than its own first plan (K: about 22), prefers its plan on all 20 starts, and rates well a plan that leaves
+the pendulum hanging. The played episodes never go through the swing-up of u*, which is where the model is wrong, so
+they do not correct it. The LeWM twin plans on the same original data, which points to LeHami itself rather than the data.
+
 ## What it does not establish
 
-One task, one system. The diagnosis (steps 5 to 7) uses one training seed. The proposed reading (the planner exploits
-action-dependent model error) is neither confirmed nor ruled out. The page and the journal keep every number with its
+One task, one system. The diagnosis (steps 5 to 7) uses one training seed. The planner does go where the model is wrong, but the error is shared across seeds and is
+not repaired by on-policy data; whether data through the swing-up itself would repair it was not tested (stopped by
+choice, to avoid further cost). The page and the journal keep every number with its
 rule.
 
 ## Reproduce
 
-Rules and readings: `reports/diagnostic_cause/regles.md` (steps 1 to 7), `JOURNAL.md` (19 to 26 November).
+Rules and readings: `reports/diagnostic_cause/regles.md` (steps 1 to 9), `JOURNAL.md` (19 to 26 November).
 Scripts: `scripts/diagnostic_cause.py`, `scripts/diagnostic_pente.py`, `scripts/eval_sigma_but.py`,
-`scripts/diagnostic_echec.py`; closed-loop tables `reports/j1bis_analyse/tables.md`. Project page: `docs/sld.html`
+`scripts/diagnostic_echec.py`, `scripts/ensemble_pessimisme.py`, `scripts/boucle_donnees.py`; closed-loop tables `reports/j1bis_analyse/tables.md`. Project page: `docs/sld.html`
 (French).
