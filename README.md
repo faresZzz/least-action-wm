@@ -61,6 +61,8 @@ Project page: serve `docs/` (e.g. `python3 -m http.server -d docs`) and open `sl
 - Diagnosis: the encoder for the varied-data variant, the predictor's first step for the original, and for the
   kinetic-energy variants an imagined cost that prefers their own plan to the true optimal plan (ratio 45). The data
   and the gradient search are ruled out. A LeWM twin trained on the varied data shows the same preference.
+- A first fix, training on 40 unrolled steps instead of 8 (3 seeds), made long-horizon drift worse and planned
+  nothing.
 
 Details, limits and how to reproduce: [`reports/negative_result.md`](reports/negative_result.md).
 

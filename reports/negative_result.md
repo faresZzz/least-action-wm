@@ -65,16 +65,25 @@ persists from one decision to the next (here, reusing it would increase the erro
   the twin's error is 2.7 times its error under the null plan, K's is 52 times and B's 40 times. K is almost exact at
   rest and wrong when the torque pumps energy. A planner then finds the plans on which the model errs in its own favour.
 
+## A first fix that did not work: training on longer rollouts
+
+Both LeHami and its LeWM twin are trained on 8 unrolled steps and asked to plan over 42 frames. We retrained K on
+40 unrolled steps (arm KL, 3 seeds, about 0.85 $), with its predictions written before training. All three failed:
+
+| | drift at 42 frames | error ratio, optimal / null plan | prefers its own plan | episodes held (42 / 81 frames) |
+| --- | --- | --- | --- | --- |
+| K | 0.50 | 52 | 19 starts of 20 | 0 / 0 |
+| KL, 3 seeds | 1.15 to 1.54 | 19 to 70 | 20 of 20, every seed | 0 / 0, every seed |
+
+Longer training rollouts made the long-horizon prediction worse, not better. One confound remains: with 46-frame clips
+there are half as many training clips, so KL took half as many optimisation steps as K, and its one-step error is 3 to
+4 times larger.
+
 ## What it does not establish
 
-One task, one system. The diagnosis (steps 5 to 7) uses one training seed. LeHami and its LeWM twin are both trained on 8 unrolled
-steps and asked to plan over 42 frames: longer training rollouts were not tried. The page and the journal keep every number with
-its rule.
-
-## Next, already decided
-
-One bounded experiment (cap 5 $): retrain K on longer rollouts, with its predictions written before training, to test
-whether less action-dependent drift removes the preference for its own plan.
+One task, one system. The diagnosis (steps 5 to 7) uses one training seed. The proposed reading (the planner exploits
+action-dependent model error) is neither confirmed nor ruled out. The page and the journal keep every number with its
+rule.
 
 ## Reproduce
 

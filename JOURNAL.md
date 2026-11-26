@@ -1409,3 +1409,32 @@ première époque projette plus de 3 $ d'entraînement, arrêt et retour vers Ca
   tient 3/20 à H 42 (payant : 3) mais **9/20 à H 81 (payant : 6)**, écart 3 > 2 → **raté** ; a0q J1 0 et 0 (≤ 1, tenu).
   Selon la règle, L3 au score actuel n'est pas lu ; L3 se lit au score « σ du but » seul. Raison probable, notée sans
   changer la règle : le gradient sur CPU du Mac et sur la carte ne suit pas exactement le même chemin à H 81.
+
+## 2026-11-26 — essai KL : graine 0 (règles écrites avant, entrée ci-dessus)
+Entraînement : 35/35 époques sur une 5070 Ti, 0,32 $, carte rendue (alerte R3 à l'époque 24 : pas de mieux strict
+en 10 époques, meilleure val 0,457). Mesures sur le Mac, journaux `runs/essai_long/log_kl_*_s0.txt`.
+- **Contrôles** : b3f n_libre(42 | u*) 0,045 < 0,5 ; mutant `no_action` dép_action 93 et n_libre 1,06 ; p_oracle 1,00 ;
+  mutant `nul` 0,15 < 0,5 ; a0q J1 au « σ du but » 0 et 0 (étape 5, même code, non refait) → tous tenus.
+- **L1, dérive** : n_libre(42 | u*) **1,54** (K 0,50), dép_action **70** (K 52), n_1pas 0,037 (K 0,010), t_div 37
+  → **non tenue**.
+- **L2, préférence** : p = **0,00** → « ne veut pas u* » (K 0,05) → **non tenue**. Pente 7b : c_s 0,35, mixte (K 0,81).
+- **L3, boucle fermée « σ du but »** : **0/20 à H 42 et 0/20 à H 81**, aucun pendule levé → **non tenue**.
+- Limite connue, écrite avant (coût des clips longs) : à époques égales, KL fait deux fois moins de pas d'optimisation
+  que K ; son erreur d'un pas est 3,7 fois celle de K. Lecture finale après les graines 1 et 2.
+
+## 2026-11-26 — essai KL : graines 1 et 2, lecture finale
+Entraînement des graines 1 et 2 : une 5070 Ti, 35/35 époques chacune, 2 h 22, ≈ 0,50 $ ; un premier hôte rendu sans
+travail (SSH absent, ≈ 0,03 $). **Dépense totale de l'essai ≈ 0,85 $** (plafond 5 $). Aucune instance restante.
+
+| graine | n_libre(42 \| u*) | dép_action | n_1pas | p (7a) | c_s (7b) | tenus H 42 / H 81 (σ du but) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 1,54 | 70 | 0,037 | 0,00 | 0,35 | 0 / 0 |
+| 1 | 1,15 | 19 | 0,030 | 0,00 | −0,07 | 0 / 0 |
+| 2 | 1,21 | 21 | 0,038 | 0,00 | 0,07 | 0 / 0 |
+| K (rappel) | 0,50 | 52 | 0,010 | 0,05 | 0,81 | 0 / 0 |
+
+Contrôles du passage tenus (p_oracle 1,00 sur les trois graines ; voir graine 0). **Lecture (règle écrite avant) :
+« ne change rien »** : L1 ne tient sur aucune graine (la dérive à 42 pas est plus forte que celle de K, pas plus
+faible), L2 et L3 non plus. Pas d'évaluation payante (règle). Ce que ça n'établit pas : l'effet des déroulés longs à
+nombre de pas d'optimisation égal (KL en fait deux fois moins que K, et son erreur d'un pas est 3 à 4 fois celle de K) ;
+la lecture « le planificateur exploite l'erreur » n'est ni confirmée ni écartée.
