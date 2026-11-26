@@ -1,16 +1,16 @@
 # least-action-wm
 
-> Least-action planning in a mechanical JEPA world model (SLD cycle 2).
+> Least-action planning in a mechanical JEPA world model.
 
-**Status: setup only. No result yet.** The protocol is written before any code; nothing here
-claims that the system works.
+**Status: negative result (26 November 2026).** The symplectic world model does not plan the task; the cause
+is diagnosed model by model. Write-up: [`reports/negative_result.md`](reports/negative_result.md).
 
 ## Motivation
 
 Does mechanical structure in a world model (a symplectic latent core) help a gradient planner
 reach a goal from images with little effort, compared with an unstructured twin? The study is exploratory: every claim is measured
 against a structure-free twin, and the true-physics optimum is the reference.
-Cycle 1 lives in the `structured-latent-dynamics` repository.
+An earlier, separate study with its own code base lives in the `structured-latent-dynamics` repository.
 
 Built on:
 - LeHami, symplectic latent dynamics for world models ([github.com/rominay/LeHami](https://github.com/rominay/LeHami), Apache-2.0)
@@ -53,11 +53,21 @@ Project page: serve `docs/` (e.g. `python3 -m http.server -d docs`) and open `sl
 
 ## Results
 
-None yet.
+- The pipeline reproduces LeHami: 12 of 12 decisive cells within two standard deviations of the paper.
+- In closed loop on a weak-motor pendulum swing-up from images, the LeWM models plan (the witness holds 15 of 20 episodes on average)
+  and LeHami holds 0 of 20.
+- Three LeHami variants pass a cheap pre-check on the Mac, 9 models out of 9, and none of them plans (at most 20
+  of 2 400 episodes, against 141 to 144 for the LeWM twins).
+- Diagnosis: the encoder for the varied-data variant, the predictor's first step for the original, and for the
+  kinetic-energy variants an imagined cost that prefers their own plan to the true optimal plan (ratio 45). The data
+  and the gradient search are ruled out. A LeWM twin trained on the varied data shows the same preference.
+
+Details, limits and how to reproduce: [`reports/negative_result.md`](reports/negative_result.md).
 
 ## Limitations
 
-Exploratory study; the protocol and its open points are logged in `JOURNAL.md`.
+Exploratory study on one task; the diagnosis mostly uses one training seed. Every reading rule was written before
+its numbers and is logged with them in `JOURNAL.md` and `reports/diagnostic_cause/regles.md`.
 
 ## License
 

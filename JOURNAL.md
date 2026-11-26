@@ -1358,3 +1358,17 @@ son plan, la cause est l'image qu'il se fait de la fin du vrai plan (dérive sur
   nul ; −u* écarté car miroir exact au départ 0) : p_oracle 0,15, tenu. **7a lu** : K et VK « ne veut pas u* » (0,05 et
   0), B de même, b0s J1 mixte (0,60). La recherche n'est pas en cause ; la piste pente s'arrête. Cause restante pour K :
   la fin du vrai plan mal imaginée (dérive sur 42 pas).
+
+## 2026-11-26 — décision de Captain : écrire le résultat négatif, puis un seul essai « déroulés longs »
+
+Accord de Captain dans le fil (26/11, 11 h 31) : « oui on peut dans un premier temps faire 3 puis tu peux faire 2 avec
+un plafont de 5$ mais on reste vers les 3$ ».
+- **Option 1 écartée** (réentraîner V avec K) : c'est le bras VK de J1-bis, déjà entraîné et évalué (encodeur réparé,
+  dérive 0,83 au repos, pente −0,02, préférence 20/20).
+- **Option A faite** : `reports/negative_result.md` (en anglais, pour le README et le site), README et page mis à jour
+  (étape 7 ajoutée à la partie 9).
+- **Lecture proposée, pas mesurée** (règle 26 : à évaluer) : b0s J1 dérive autant que K à 42 pas (n_libre 0,54 contre
+  0,50) mais dép_action 2,7 contre 52 (K) et 40 (B) ; le planificateur trouverait les plans où le modèle se trompe en
+  sa faveur. Fait vérifié : a0q et b0s s'entraînent sur 8 pas déroulés (clips de 14 et 11 images), planifient sur 42.
+- **Option 2 acceptée** : K réentraîné sur des déroulés plus longs, plafond 5 $, viser 3 $. Règles et devis écrits
+  avant tout lancement, dans une entrée à part.
