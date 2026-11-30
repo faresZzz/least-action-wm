@@ -21,7 +21,7 @@ Built on:
 
 ```
 src/least_action_wm/
-  envs/       pendulum with friction, differentiable PyTorch oracle
+  envs/       pendulum (friction term supported, but γ = 0 in every run reported here), differentiable PyTorch oracle
   data/       weak-motor pendulum dataset
   models/     encode/rollout adapter for the learned models and the oracle
   planning/   cost J(u), gradient planner, CEM, GRASP
@@ -53,9 +53,12 @@ Project page: serve `docs/` (e.g. `python3 -m http.server -d docs`) and open `sl
 
 ## Results
 
-- The pipeline reproduces LeHami: 12 of 12 decisive cells within two standard deviations of the paper.
+- The pipeline reproduces LeHami: 12 of 12 decisive cells fall within two standard deviations of the paper's printed
+  values (the rule written before the run); recomputed from the paper's raw seeds, 11 of 12 do (10 of 12 with the
+  population standard deviation). The missing cell is LeWM's 25-NN velocity R², −0.1043 against −0.1028 ± 0.0005.
 - In closed loop on a weak-motor pendulum swing-up from images, the LeWM models plan (the witness holds 15 of 20 episodes on average)
-  and LeHami holds 0 of 20.
+  and LeHami holds 0 of 20. "Holds" means 10 consecutive frames in the goal box, i.e. 0.9 s; with 11 frames
+  (a full second) the witness drops to 13.8 of 20 and LeHami stays at 0.
 - Three LeHami variants pass a cheap pre-check on the Mac, 9 models out of 9, and none of them plans (at most 20
   of 2 400 episodes, against 141 to 144 for the LeWM twins).
 - Diagnosis: the encoder for the varied-data variant, the predictor's first step for the original, and for the

@@ -1460,3 +1460,14 @@ deux sens). Une 5070 Ti, 3 graines, 35 époques, ≈ 0,6 $, détruite. Points : 
 ## 2026-11-26 — clôture des réparations de LeHami
 Captain (26/11, 22 h 51) : « on arrête ici », pas de test « données de montée ». Rapport négatif complété (étapes 8 et
 9), page mise à jour. J2 à J5 restent reportés. Dépense du jour : KL ≈ 0,85 $ + KD ≈ 0,6 $.
+
+## 2026-11-30 — corrections des textes publics (audit du 30/11)
+- « 12 sur 12 » précisé : 12/12 dans les fenêtres imprimées du papier (la règle écrite avant J0), 11/12 sur les graines
+  brutes, 10/12 avec l'écart type de population (déjà au rapport j0_analyse du 17/11, point 5 ; pas remonté dans le README
+  ni dans le rapport anglais).
+- « Pendule avec frottement » retiré : le code sait simuler un frottement, mais tous les essais ont tourné avec γ = 0.
+- « Tenu 1 s » = 10 images à 0,1 s, soit 0,9 s. Avec 11 images, le témoin b3f passe de 15,0 à 13,8 sur 20, LeHami reste à 0.
+- Le contrôle « plan nul » de l'étape 7a a été écrit après l'échec du contrôle décalé, chiffres bruts connus : la préférence
+  de K et VK est dite indicative dans le rapport anglais.
+- Preuves : les fichiers qui portent les verdicts (86 Mo) sont copiés hors du Mac, avec leurs empreintes dans
+  `evidence/runs_manifest.sha256` ; un clone neuf les relit et redonne les tables de J1 et J1-bis à l'identique.

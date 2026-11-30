@@ -6,7 +6,7 @@ import numpy as np
 from least_action_wm.envs.pendulum import G, energy
 from least_action_wm.metrics.success import first_in_box, in_goal_box
 
-HOLD_FRAMES = 10  # "held": 10 frames in a row in the box (1 s)
+HOLD_FRAMES = 10  # "held": 10 frames in a row in the box, 0.1 s apart, so 0.9 s from first to last
 
 
 def wrap(a):

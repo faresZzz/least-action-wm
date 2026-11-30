@@ -6,8 +6,9 @@
 
 Does a world model whose latent dynamics have the form of mechanics (a symplectic, Hamiltonian core) plan better over
 a long horizon than an unstructured twin trained on the same images? The test task is built so that planning must look
-far ahead: a 1 kg, 1 m pendulum with friction, observed only through images, whose motor gives at most 0.41 times the
-torque of its weight. It cannot go up in one push: it has to pump energy by swinging, then hold the top for one second.
+far ahead: a 1 kg, 1 m pendulum without friction (γ = 0 in every run), observed only through images, whose motor gives at most 0.41 times the
+torque of its weight. It cannot go up in one push: it has to pump energy by swinging, then hold the top for 10 consecutive frames
+(0.9 s at 0.1 s per frame).
 Each model plans from images toward the top; a planner (gradient descent, CEM, LeHami's CEM, GRASP) picks the torques
 by minimising the distance between the predicted latent and the goal latent.
 
@@ -24,11 +25,15 @@ behave was not read.
 
 ## What was found
 
-**1. The pipeline reproduces LeHami (J0).** 12 of 12 decisive cells fall within two standard deviations of the paper;
+**1. The pipeline reproduces LeHami (J0).** 12 of 12 decisive cells fall within two standard deviations of the paper's
+printed values, the rule written before the run; recomputed from the paper's three raw seeds, 11 of 12 do (10 with the
+population standard deviation: LeWM's 25-NN velocity R² is −0.1043 against −0.1028 ± 0.0005);
 from one encoded frame, LeHami reads the velocity (probe R² 0.988, paper 0.987) and LeWM does not. About 8 $ of GPU.
 
 **2. In closed loop, LeWM plans and LeHami does not (J1).** With gradient planning over 81 frames, the LeWM witness
 holds the pendulum in 15 of 20 episodes and the LeWM twin in 6.8; LeHami holds it in 0, everywhere at the base budget.
+("Held" is 10 consecutive frames in the goal box, 0.9 s. Requiring 11 frames, a full second, the witness drops to
+13.8 of 20 and LeHami stays at 0: the conclusion does not depend on this choice.)
 Along the optimal plan, LeHami's predicted response to a torque stops following the true physics (cosine −0.1, LeWM
 0.99). About 9.4 $.
 
@@ -103,8 +108,15 @@ not repaired by on-policy data; whether data through the swing-up itself would r
 choice, to avoid further cost). The page and the journal keep every number with its
 rule.
 
+The preference reading for K and VK (they rate their own plan above u*) rests on a weak control. The first negative
+control (a shifted plan) failed (0.55, not below 0.5), so the reading was blocked. A second control (the null plan)
+was then written, after the raw numbers were known; it passes (0.15) but only shows that the measure can reject a
+plan that does not move at all. Treat the preference as indicative, not established (`reports/diagnostic_cause/regles.md`,
+step 7a; commits 9d0e329 and b2c5541).
+
 ## Reproduce
 
+Raw outputs are not in git; the verdict-bearing files are archived with their hashes, see `evidence/README.md`.
 Rules and readings: `reports/diagnostic_cause/regles.md` (steps 1 to 9), `JOURNAL.md` (19 to 26 November).
 Scripts: `scripts/diagnostic_cause.py`, `scripts/diagnostic_pente.py`, `scripts/eval_sigma_but.py`,
 `scripts/diagnostic_echec.py`, `scripts/ensemble_pessimisme.py`, `scripts/boucle_donnees.py`; closed-loop tables `reports/j1bis_analyse/tables.md`. Project page: `docs/sld.html`
