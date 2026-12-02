@@ -1,4 +1,4 @@
-"""Data of the page's figure on the one-step error (closing J0): runs/j0_close/j0_close.json -> docs/figures/sld-j0-cloture.js.
+"""Data of the page's figure on the one-step error (closing J0): runs/j0_close/j0_close.json -> docs/figures/lawm-j0-cloture.js.
 
     uv run python reports/j0_cloture_page.py
 """
@@ -17,6 +17,6 @@ for arm in ("a0q", "b0s"):
     se = [t["median"] for t in g["by_sector"][arm]["lat"]]
     out[arm] = {"vitesse": [v / sp[0] for v in sp], "angle": [se[k] / se[0] for k in ORDER]}
 text = ("/* Généré par reports/j0_cloture_page.py à partir de runs/j0_close/j0_close.json. Ne pas éditer. */\n"
-        "window.SLDJ0C = " + json.dumps(out) + ";\n")
-(ROOT / "docs" / "figures" / "sld-j0-cloture.js").write_text(text)
+        "window.LAWMJ0C = " + json.dumps(out) + ";\n")
+(ROOT / "docs" / "figures" / "lawm-j0-cloture.js").write_text(text)
 print(json.dumps({a: {k: [round(v, 2) for v in out[a][k]] for k in ("vitesse", "angle")} for a in ("a0q", "b0s")}))

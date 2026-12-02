@@ -1,7 +1,7 @@
 # Diagnostic de l'échec de LeHami en boucle fermée : lectures écrites AVANT tout chiffre (24/11, soir)
 
 Demande de Captain (24/11) : comprendre pourquoi LeHami échoue encore après J1-bis, et pourquoi le projet n'avance pas.
-Fil « Comprendre pourquoi SLD échoue encore ». Gratuit, sur le Mac, aucun fichier du fil J1-bis modifié.
+Fil « Comprendre pourquoi least-action-wm échoue encore ». Gratuit, sur le Mac, aucun fichier du fil J1-bis modifié.
 Au moment d'écrire, seuls sont connus les comptes de la graine 0 cités dans la passation (V monté 2/800, gardé 0 ;
 VK 11/800, 1 ; B 166/800, 14) et les nombres de la porte. Aucune des quantités ci-dessous n'a été calculée.
 

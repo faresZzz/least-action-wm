@@ -51,8 +51,8 @@ def create_body(job_env: dict, *, gpu: str, cloud: str, disk_gb: int, min_vcpu: 
     return {"name": name, "image": image, "cloud": cloud, "disk": disk_gb,
             "gpu": {"id": gpu, "count": 1, "minVcpuCountPerGpu": min_vcpu, "minRamPerGpu": min_ram_gb,
                     "minCudaVersion": min_cuda},
-            "env": {**job_env, "SLD_BOOT": script},
-            "cmd": ["bash", "-c", 'echo "$SLD_BOOT" | base64 -d > /boot.sh && bash /boot.sh'],
+            "env": {**job_env, "LAWM_BOOT": script},
+            "cmd": ["bash", "-c", 'echo "$LAWM_BOOT" | base64 -d > /boot.sh && bash /boot.sh'],
             "ports": ["22/tcp"]}
 
 

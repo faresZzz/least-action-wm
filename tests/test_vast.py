@@ -274,7 +274,7 @@ def test_boot_and_create_body_use_vast_and_carry_no_account_key():
 
     def ok(body, boot):
         return (body["disk"] == 40 and body["runtype"] == "ssh_direc ssh_proxy"
-                and body["env"]["SLD_HARD_S"] == "7200" and body["cancel_unavail"] is True
+                and body["env"]["LAWM_HARD_S"] == "7200" and body["cancel_unavail"] is True
                 and "nohup bash" in body["onstart"] and "runpodctl" not in boot
                 and "v.value >= 13000" in boot and "cuMemAlloc_v2" in boot
                 and "uv==0.11.7" in boot and "least_action_wm.run.vast_job" in boot
@@ -298,7 +298,7 @@ def test_onstart_fits_vast_limit_and_rebuilds_the_boot_script():
 
     assert ok(launcher.create_body({"hours": 1}, 40, "t", 7200)["onstart"])
     plain = base64.b64encode(boot).decode()  # mutant: the first version, base64 without gzip (4862 characters)
-    assert not ok(f"echo '{plain}' | base64 -d | gunzip > /tmp/sld_vast_boot.sh\nnohup bash x &\n")
+    assert not ok(f"echo '{plain}' | base64 -d | gunzip > /tmp/lawm_vast_boot.sh\nnohup bash x &\n")
 
 
 def test_onstart_installs_our_public_key_before_booting():
@@ -309,7 +309,7 @@ def test_onstart_installs_our_public_key_before_booting():
 
     def ok(b):
         s = b["onstart"]
-        return (b["env"].get("SLD_SSH_PUB") == "ssh-ed25519 AAAA test" and "authorized_keys" in s
+        return (b["env"].get("LAWM_SSH_PUB") == "ssh-ed25519 AAAA test" and "authorized_keys" in s
                 and s.index("authorized_keys") < s.index("nohup bash"))
     assert ok(body)
     assert not ok(dict(body, onstart=body["onstart"].split("\n", 1)[1]))  # mutant: relies on Vast alone (18/11)
@@ -329,16 +329,16 @@ def test_cpu_only_job_uses_every_effective_vcpu_and_skips_the_cuda_check():
 
     def ok(env_fn, boot):
         env = env_fn(a, offer)
-        return (env["SLD_RUN"] == "py eval.py --jobs 6 --threads 5" and env["SLD_WORKDIR"] == "cte"
-                and env["SLD_CPU_ONLY"] == "1" and env_fn(a, {"cpu_cores_effective": 4})["SLD_RUN"].endswith("1")
-                and 'SLD_CPU_ONLY:-0}" = 1 ]' in boot and 'bash -c "$SLD_RUN"' in boot and "touch /workspace/home/DONE" in boot)
+        return (env["LAWM_RUN"] == "py eval.py --jobs 6 --threads 5" and env["LAWM_WORKDIR"] == "cte"
+                and env["LAWM_CPU_ONLY"] == "1" and env_fn(a, {"cpu_cores_effective": 4})["LAWM_RUN"].endswith("1")
+                and 'LAWM_CPU_ONLY:-0}" = 1 ]' in boot and 'bash -c "$LAWM_RUN"' in boot and "touch /workspace/home/DONE" in boot)
     assert ok(launcher.generic_env, boot)
 
     def whole_host(a, o):  # mutant: counts the host's 256 cores, not our share
         return launcher.generic_env(a, dict(o, cpu_cores_effective=o.get("cpu_cores", 1)))
     assert not ok(whole_host, boot)
-    assert not ok(launcher.generic_env, boot.replace('SLD_CPU_ONLY:-0}" = 1 ]', 'SLD_CPU_ONLY:-0}" = 9 ]'))
-    assert launcher.generic_env(types.SimpleNamespace(run=""), offer) == {}  # SLD jobs unchanged
+    assert not ok(launcher.generic_env, boot.replace('LAWM_CPU_ONLY:-0}" = 1 ]', 'LAWM_CPU_ONLY:-0}" = 9 ]'))
+    assert launcher.generic_env(types.SimpleNamespace(run=""), offer) == {}  # least-action-wm jobs unchanged
 
 
 @pytest.mark.parametrize("retrieval_ok", [True, False])

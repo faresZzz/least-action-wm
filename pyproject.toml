@@ -12,7 +12,7 @@
 [project]
 name = "least_action_wm"
 version = "0.1.0"
-description = "Least-action planning in a mechanical JEPA world model (SLD cycle 2)."
+description = "Least-action planning in a mechanical JEPA world model (least-action-wm cycle 2)."
 requires-python = ">=3.12,<3.13"
 # third_party/ is filled by scripts/setup_third_party.sh (pinned commits + MPS patch).
 dependencies = [

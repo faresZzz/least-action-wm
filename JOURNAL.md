@@ -1,5 +1,7 @@
 # Journal du protocole
 
+> Note (2026-12-02): this project was called « SLD » (cycle 2) internally until 27/11/2026. It is now least-action-wm, and is distinct from structured-latent-dynamics. Older entries below keep the old name.
+
 Chaque modification du protocole (et chaque valeur gelée) est datée ici. Le protocole de référence est
 « SLD : protocole » du 15/11/2026 (copie : `PhD_World_Models_JEPA/sld/PROTOCOLE_SLD_2026-11-15.md`).
 
@@ -15,7 +17,7 @@ Chaque modification du protocole (et chaque valeur gelée) est datée ici. Le pr
 
 ## 2026-11-15 — page de présentation déplacée
 
-- `sld.html` et ses figures `sld-*.js` passent de `PhD_World_Models_JEPA/pages_projet/` à `docs/` ; `commun.css`,
+- `index.html` et ses figures `lawm-*.js` passent de `PhD_World_Models_JEPA/pages_projet/` à `docs/` ; `commun.css`,
   KaTeX, d3 et `preparer_artifact.py` y sont COPIÉS (la page CTE garde les originaux). Republier : voir `docs/README.md`.
 
 ## 2026-11-15 — tâche 3 : pendule avec frottement et jeu « pendule faible »
@@ -1072,7 +1074,7 @@ optima CasADi en cache), aucune dépense. Lectures testées dans les deux sens (
 
 Fil « regard indépendant ». Ces mesures ont été définies pendant le regard, après lecture des chiffres de J1 : elles sont
 exploratoires et le disent. Rien n'est changé au protocole ; rien n'est commité ; aucune dépense (Mac seulement).
-Document : `reports/regard_j1/regard_sld_j1.html` (article, schéma du système) ; chiffres : `reports/regard_j1/resume.json`.
+Document : `reports/regard_j1/regard_j1.html` (article, schéma du système) ; chiffres : `reports/regard_j1/resume.json`.
 - **Code** : `src/least_action_wm/metrics/stability.py` (exposants de Lyapunov par QR, rythme des réponses, fidélité par
   écart fini, modes d'un pas de saute-mouton, distance aux données, projection) ; `tests/test_stability.py` (9 tests,
   chaque lecture dans les deux sens, avec son mutant) ; `scripts/regard_stabilite.py` (mesure principale, `onestep`,
@@ -1096,7 +1098,7 @@ Document : `reports/regard_j1/regard_sld_j1.html` (article, schéma du système)
 
 ## 2026-11-23 — décisions de Captain après le regard indépendant (17 h 10 : « ok vas y applique les changements recommendes »)
 
-Les trois recommandations de `reports/regard_j1/regard_sld_j1.html` (section 8) sont acceptées. Elles modifient le
+Les trois recommandations de `reports/regard_j1/regard_j1.html` (section 8) sont acceptées. Elles modifient le
 protocole du 15/11 : les résultats de J1 restent rapportés tels quels, rien n'est effacé.
 
 1. **J2 n'est pas lancé tel quel.** Il mesure LeHami moins LeWM selon le frottement, et LeHami est à 0 partout en J1.
@@ -1275,7 +1277,7 @@ quadratique (K, VK) monte un peu plus souvent que V, mais reste loin de LeWM ent
 Demande de Captain du 24/11 (18 h 24), passation `.agents/notes/passation/sld-diagnostic-echec.md`. Règles et
 prédictions écrites avant les chiffres : `reports/diagnostic_echec/regles.md` (deux ajouts horodatés). Scripts :
 `scripts/diagnostic_echec.py` (tests 1-4, R, mutants), `scripts/diagnostic_miroir.py`. Données :
-`runs/diagnostic_echec/`. Article : `reports/diagnostic_echec/diagnostic_sld.html` (construit par
+`runs/diagnostic_echec/`. Article : `reports/diagnostic_echec/diagnostic.html` (construit par
 `reports/diagnostic_echec_page.py`).
 
 **Mesure nouvelle, R** = médiane sur 20 départs de Ĵ_pred(vrai plan optimal, H = 42) ÷ Ĵ_pred(plan nul). Vraie

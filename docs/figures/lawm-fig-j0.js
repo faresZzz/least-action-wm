@@ -1,10 +1,10 @@
-/* Figures de J0 (reproduire LeHami), dessinées à partir de window.SLDJ0 (sld-j0-donnees.js, généré depuis les
+/* Figures de J0 (reproduire LeHami), dessinées à partir de window.LAWMJ0 (lawm-j0-donnees.js, généré depuis les
    fichiers bruts par reports/j0_analyse/donnees_page.py). Dépend de d3 7.9. Préfixe CSS : j0-.
-   - figSLDJ0Carte(el)    : la carte des 24 cases (fenêtre du papier, ses 3 graines, notre graine 0).
-   - figSLDJ0Episodes(el) : succès épisode par épisode, nous contre les 3 graines du papier, sur les mêmes 50 épisodes.
-   - figSLDJ0Courbes(el)  : erreur de prédiction de validation, époque par époque.
-   - figSLDJ0Deroule(el)  : le déroulé en boucle ouverte, refait sur L40S le 17/11 (R² latent, erreur d'angle contre le papier).
-   figSLDJ0Carte.verifier() renvoie le nombre de cases décisives dans la fenêtre imprimée (doit valoir 12). */
+   - figLAWMJ0Carte(el)    : la carte des 24 cases (fenêtre du papier, ses 3 graines, notre graine 0).
+   - figLAWMJ0Episodes(el) : succès épisode par épisode, nous contre les 3 graines du papier, sur les mêmes 50 épisodes.
+   - figLAWMJ0Courbes(el)  : erreur de prédiction de validation, époque par époque.
+   - figLAWMJ0Deroule(el)  : le déroulé en boucle ouverte, refait sur L40S le 17/11 (R² latent, erreur d'angle contre le papier).
+   figLAWMJ0Carte.verifier() renvoie le nombre de cases décisives dans la fenêtre imprimée (doit valoir 12). */
 (function () {
   'use strict';
   var CSS = [
@@ -26,15 +26,15 @@
     '.j0-tick{fill:var(--board-soft);font-size:11px}.j0-ax{stroke:#2a303c}.j0-line{fill:none;stroke-width:2}'
   ].join('');
   function injecte() { if (document.getElementById('j0-css')) return; var s = document.createElement('style'); s.id = 'j0-css'; s.textContent = CSS; document.head.appendChild(s); }
-  function absent(el) { if (window.d3 && window.SLDJ0) return false; el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return true; }
+  function absent(el) { if (window.d3 && window.LAWMJ0) return false; el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return true; }
   var NOM = { a0q: 'LeHami', b0s: 'LeWM' };
   var MES = { mae_theta_rad: 'MAE θ', mae_omega: 'MAE ω', r2_omega: 'R²(ω)', position: 'position', velocity: 'vitesse', both: 'les deux' };
   function dedans(c) { return Math.abs(c.nous - c.moy) <= 2 * c.et + 1e-9; }
   function fmt(v) { var a = Math.abs(v); return a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toFixed(3); }
 
-  window.figSLDJ0Carte = function (el) {
+  window.figLAWMJ0Carte = function (el) {
     if (absent(el)) return; injecte();
-    var C = window.SLDJ0.cases;
+    var C = window.LAWMJ0.cases;
     var groupes = [
       ['Décident · table 2, succès de la planification', C.filter(function (c) { return c.t === 2; })],
       ['Décident · table 1, la sonde lit-elle la vitesse ? (R² de ω)', C.filter(function (c) { return c.t === 1 && c.decide; })],
@@ -69,13 +69,13 @@
       s.append('title').text('nous ' + c.nous.toFixed(4) + ' · papier ' + c.moy + ' ± ' + c.et + ' (imprimé) · graines ' + c.graines.map(function (v) { return v.toFixed(4); }).join(', '));
     });
   };
-  window.figSLDJ0Carte.verifier = function () {
-    return window.SLDJ0.cases.filter(function (c) { return c.decide && dedans(c); }).length;
+  window.figLAWMJ0Carte.verifier = function () {
+    return window.LAWMJ0.cases.filter(function (c) { return c.decide && dedans(c); }).length;
   };
 
-  window.figSLDJ0Episodes = function (el) {
+  window.figLAWMJ0Episodes = function (el) {
     if (absent(el)) return; injecte();
-    var E = window.SLDJ0.episodes, html = '<div class="j0-root">';
+    var E = window.LAWMJ0.episodes, html = '<div class="j0-root">';
     var titres = { 'a0q|velocity|6': 'LeHami · vitesse au but · R = 6', 'b0s|position|9': 'LeWM · position au but · R = 9' };
     var noms = ['nous (graine 0)', 'papier, graine 0', 'papier, graine 1', 'papier, graine 2'];
     Object.keys(E).forEach(function (k, gi) {
@@ -97,9 +97,9 @@
     });
   };
 
-  window.figSLDJ0Courbes = function (el) {
+  window.figLAWMJ0Courbes = function (el) {
     if (absent(el)) return; injecte();
-    var K = window.SLDJ0.courbes, runs = [['J0_a0q_s0', 'LeHami', 'var(--c-x)'], ['J0_b0s_s0', 'LeWM', 'var(--c-grid)']];
+    var K = window.LAWMJ0.courbes, runs = [['J0_a0q_s0', 'LeHami', 'var(--c-x)'], ['J0_b0s_s0', 'LeWM', 'var(--c-grid)']];
     el.innerHTML = '<div class="j0-root"><div class="j0-plot"></div><div class="j0-leg">' + runs.map(function (r) {
       return '<span><i style="width:18px;height:3px;background:' + r[2] + '"></i>' + r[1] + '</span>'; }).join('') +
       '<span>Chaque modèle se mesure dans son propre espace latent : les deux niveaux ne se comparent pas entre eux, seules les formes se comparent.</span></div></div>';
@@ -117,9 +117,9 @@
       svg.append('path').attr('class', 'j0-line').attr('stroke', r[2]).attr('d', d3.line().x(function (d, i) { return X(i + 1); }).y(function (d) { return Y(d); })(v));
     });
   };
-  window.figSLDJ0Deroule = function (el) {
-    if (absent(el) || !window.SLDJ0.deroule) return; injecte();
-    var D = window.SLDJ0.deroule, M = [['a0q', 'LeHami', 'var(--c-x)'], ['b0s', 'LeWM', 'var(--c-grid)']];
+  window.figLAWMJ0Deroule = function (el) {
+    if (absent(el) || !window.LAWMJ0.deroule) return; injecte();
+    var D = window.LAWMJ0.deroule, M = [['a0q', 'LeHami', 'var(--c-x)'], ['b0s', 'LeWM', 'var(--c-grid)']];
     el.innerHTML = '<div class="j0-root"><div class="j0-grp">R² de la position latente prédite (seuil du protocole : 0,5)</div><div class="j0-plot" data-p="r2"></div>' +
       '<div class="j0-grp">Erreur d’angle lue dans le déroulé (25-NN, rad) : trait plein nous, pointillé et bande le papier</div><div class="j0-plot" data-p="th"></div>' +
       '<div class="j0-leg">' + M.map(function (m) { return '<span><i style="width:18px;height:3px;background:' + m[2] + '"></i>' + m[1] + '</span>'; }).join('') +
@@ -153,11 +153,11 @@
     });
   };
 
-  /* Clôture de J0 (17/11) : erreur à un pas, relative à la tranche la plus calme de chaque modèle (window.SLDJ0C). */
-  window.figSLDJ0Geometrie = function (el) {
-    if (!window.d3 || !window.SLDJ0C) { el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return; }
+  /* Clôture de J0 (17/11) : erreur à un pas, relative à la tranche la plus calme de chaque modèle (window.LAWMJ0C). */
+  window.figLAWMJ0Geometrie = function (el) {
+    if (!window.d3 || !window.LAWMJ0C) { el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return; }
     injecte();
-    var D = window.SLDJ0C, M = [['a0q', 'LeHami', 'var(--c-x)'], ['b0s', 'LeWM', 'var(--c-grid)']];
+    var D = window.LAWMJ0C, M = [['a0q', 'LeHami', 'var(--c-x)'], ['b0s', 'LeWM', 'var(--c-grid)']];
     el.innerHTML = '<div class="j0-root"><div class="j0-grp">Selon la vitesse |ω| (rad/s) : erreur ÷ celle des instants les plus lents</div><div class="j0-plot" data-p="v"></div>' +
       '<div class="j0-grp">Selon l’angle (degrés, 0 = en bas, ±180 = en haut) : erreur ÷ celle du bas</div><div class="j0-plot" data-p="a"></div>' +
       '<div class="j0-leg">' + M.map(function (m) { return '<span><i style="width:18px;height:3px;background:' + m[2] + '"></i>' + m[1] + '</span>'; }).join('') + '</div></div>';
@@ -179,5 +179,5 @@
     plot('[data-p="v"]', D.vitesse, D.vitesse, 'vitesse');
     plot('[data-p="a"]', D.angle, D.angle, 'angle');
   };
-  window.figSLDJ0Geometrie.verifier = function () { return window.SLDJ0C ? [window.SLDJ0C.a0q.vitesse[4], window.SLDJ0C.b0s.vitesse[4]] : null; };
+  window.figLAWMJ0Geometrie.verifier = function () { return window.LAWMJ0C ? [window.LAWMJ0C.a0q.vitesse[4], window.LAWMJ0C.b0s.vitesse[4]] : null; };
 })();

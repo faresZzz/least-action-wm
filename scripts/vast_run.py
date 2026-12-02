@@ -31,7 +31,7 @@ SNAP_FIELDS = ("id", "label", "actual_status", "intended_status", "public_ipaddr
 
 def make_bundle(dest, extra=None):
     # Reuse the existing packer without changing its file or requiring scripts to be installed.
-    spec = importlib.util.spec_from_file_location("sld_runpod_bundle", ROOT / "scripts/runpod_run.py")
+    spec = importlib.util.spec_from_file_location("lawm_runpod_bundle", ROOT / "scripts/runpod_run.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.make_bundle(dest, extra)
@@ -43,8 +43,8 @@ def generic_env(a, offer) -> dict:
     if not getattr(a, "run", ""):
         return {}
     threads = max(1, int(float(offer.get("cpu_cores_effective") or 1)) // max(1, a.jobs))
-    return {"SLD_RUN": a.run.format(jobs=a.jobs, threads=threads), "SLD_WORKDIR": a.workdir,
-            "SLD_FETCH": a.fetch, "SLD_CPU_ONLY": "1" if a.cpu_only else "0"}
+    return {"LAWM_RUN": a.run.format(jobs=a.jobs, threads=threads), "LAWM_WORKDIR": a.workdir,
+            "LAWM_FETCH": a.fetch, "LAWM_CPU_ONLY": "1" if a.cpu_only else "0"}
 
 
 def create_body(job, disk, label, hard, ssh_pub="", extra_env=None):
@@ -55,19 +55,19 @@ def create_body(job, disk, label, hard, ssh_pub="", extra_env=None):
     script = base64.b64encode(gzip.compress(v.BOOT.read_bytes(), mtime=0)).decode()
     # 18/11: a 4090 refused our key for 10 min ("Permission denied (publickey)", direct and proxy) although the
     # account holds it: onstart now installs the public key itself (not a secret) before anything else.
-    onstart = ('mkdir -p /root/.ssh && chmod 700 /root/.ssh && [ -n "$SLD_SSH_PUB" ] && '
-               '(grep -qF "$SLD_SSH_PUB" /root/.ssh/authorized_keys 2>/dev/null || '
-               'echo "$SLD_SSH_PUB" >> /root/.ssh/authorized_keys); chmod 600 /root/.ssh/authorized_keys\n'
-               f"echo '{script}' | base64 -d | gunzip > /tmp/sld_vast_boot.sh\n"
-               "nohup bash /tmp/sld_vast_boot.sh >/tmp/sld_vast_onstart.log 2>&1 </dev/null &\n")
+    onstart = ('mkdir -p /root/.ssh && chmod 700 /root/.ssh && [ -n "$LAWM_SSH_PUB" ] && '
+               '(grep -qF "$LAWM_SSH_PUB" /root/.ssh/authorized_keys 2>/dev/null || '
+               'echo "$LAWM_SSH_PUB" >> /root/.ssh/authorized_keys); chmod 600 /root/.ssh/authorized_keys\n'
+               f"echo '{script}' | base64 -d | gunzip > /tmp/lawm_vast_boot.sh\n"
+               "nohup bash /tmp/lawm_vast_boot.sh >/tmp/lawm_vast_onstart.log 2>&1 </dev/null &\n")
     return {"client_id": "me", "image": v.IMAGE, "disk": disk, "label": label, "onstart": onstart,
             "runtype": "ssh_direc ssh_proxy", "cancel_unavail": True,
-            "env": {"SLD_JOB": json.dumps(job), "SLD_HARD_S": str(hard), "SLD_FETCH_WAIT_MIN": "30",
-                    "SLD_SSH_PUB": ssh_pub, **(extra_env or {})}}
+            "env": {"LAWM_JOB": json.dumps(job), "LAWM_HARD_S": str(hard), "LAWM_FETCH_WAIT_MIN": "30",
+                    "LAWM_SSH_PUB": ssh_pub, **(extra_env or {})}}
 
 
 def unrelated(rows, ignore=(), fleet="", own_label=""):
-    prefix = f"sld-fleet-{fleet}-" if fleet else ""
+    prefix = f"lawm-fleet-{fleet}-" if fleet else ""
     return [r for r in rows if r.get("id") not in set(ignore)
             and (not prefix or not str(r.get("label", "")).startswith(prefix) or r.get("label") == own_label)]
 
@@ -92,7 +92,7 @@ def launch(a, offers, job):
         raise RuntimeError("La clé SSH et son fichier .pub doivent exister avant go")
     stamp = time.strftime("%Y%m%d_%H%M%S")
     ns = time.time_ns()
-    label = f"sld-fleet-{fleet}-{stamp}-{ns}" if fleet else f"sld-{stamp}-{ns}"
+    label = f"lawm-fleet-{fleet}-{stamp}-{ns}" if fleet else f"lawm-{stamp}-{ns}"
     out = OUT / (f"{stamp}_{ns}" if fleet else stamp)
     out.mkdir(parents=True, exist_ok=False)
 
@@ -109,7 +109,7 @@ def launch(a, offers, job):
         bundle = Path(a.bundle).expanduser()
     else:  # the planners' timings need the J0 points inside the bundle
         from least_action_wm.run.devis_k import bundle_files
-        dest = out / "sld_bundle.tar.gz"
+        dest = out / "lawm_bundle.tar.gz"
         extra = dict(bundle_files(ROOT)) if job.get("devis") else {}
         if job.get("eval"):
             from least_action_wm.run.eval_j1 import bundle_files as eval_files
@@ -147,7 +147,7 @@ def launch(a, offers, job):
             log(f"Offre {offer['id']}, plafond estimé {ceiling:.4f} $ (15 Go)")
             extra = generic_env(a, offer)
             if extra:
-                log(f"Commande : {extra['SLD_RUN']}")
+                log(f"Commande : {extra['LAWM_RUN']}")
             body = create_body(job, a.disk, label, hard, ssh_pub, extra)
             try:
                 response = v.api("PUT", f"/asks/{offer['id']}/", key, body)
@@ -215,9 +215,9 @@ def launch(a, offers, job):
             elif v.never_started(info.get("actual_status"), now - started):
                 raise RuntimeError("Instance jamais démarrée en 20 min")
             time.sleep(10)
-        subprocess.run([*scp, str(bundle), target + ":/workspace/app/sld_bundle.tar.gz.part"],
+        subprocess.run([*scp, str(bundle), target + ":/workspace/app/lawm_bundle.tar.gz.part"],
                        check=True, timeout=600, capture_output=True)
-        subprocess.run([*ssh, "mv /workspace/app/sld_bundle.tar.gz.part /workspace/app/sld_bundle.tar.gz"],
+        subprocess.run([*ssh, "mv /workspace/app/lawm_bundle.tar.gz.part /workspace/app/lawm_bundle.tar.gz"],
                        check=True, timeout=40, capture_output=True)
         delivered = True
         log("Paquet livré")
@@ -320,7 +320,7 @@ def main():
     parser.add_argument("--max-cost", type=float, default=.5, help="Plafond estimé en $, hypothèse 15 Go")
     parser.add_argument("--ssh-key", default="~/.ssh/vast_ed25519")
     # Generic CPU-only job (CTE M2): a ready bundle, a command, the outputs to bring back.
-    parser.add_argument("--bundle", default="", help="paquet .tar.gz tout prêt (sinon le paquet SLD)")
+    parser.add_argument("--bundle", default="", help="paquet .tar.gz tout prêt (sinon le paquet least-action-wm)")
     parser.add_argument("--workdir", default=".", help="dossier du projet dans le paquet (CTE : cte)")
     parser.add_argument("--run", default="", help="commande lancée dans --workdir ; {jobs} et {threads} remplacés")
     parser.add_argument("--jobs", type=int, default=6, help="tâches côte à côte ; threads = vCPU effectifs // jobs")

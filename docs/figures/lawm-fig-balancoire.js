@@ -1,7 +1,7 @@
 /* Figure « Le pendule trop faible » : pendule + portrait de phase avec courbes d'énergie.
    Trois façons d'agir (rien, pousser tout droit, pomper), force du moteur et frottement réglables.
-   Usage : window.figSLDBalancoire(el), el = <div class="figmount"> vide dans un .board.
-   Dépend de d3 7.9 et de figures/sld-physique.js. Préfixe CSS : sb-. */
+   Usage : window.figLAWMBalancoire(el), el = <div class="figmount"> vide dans un .board.
+   Dépend de d3 7.9 et de figures/lawm-physique.js. Préfixe CSS : sb-. */
 (function () {
   'use strict';
   var PI = Math.PI;
@@ -35,8 +35,8 @@
 
   function injecte() { if (document.getElementById('sb-css')) return; var s = document.createElement('style'); s.id = 'sb-css'; s.textContent = CSS; document.head.appendChild(s); }
 
-  window.figSLDBalancoire = function (el) {
-    var Ph = window.SLDPhys; if (!Ph || !window.d3) { el.innerHTML = '<p class="nofig">Figure indisponible (bibliothèque manquante).</p>'; return; }
+  window.figLAWMBalancoire = function (el) {
+    var Ph = window.LAWMPhys; if (!Ph || !window.d3) { el.innerHTML = '<p class="nofig">Figure indisponible (bibliothèque manquante).</p>'; return; }
     injecte();
     var p = Object.assign({}, Ph.P), mgl = p.m * p.g * p.L, Etop = 2 * mgl;
     var etat = { s: [0, 0], t: 0, mode: 'pomper', umax: 4, joue: false, trace: [[0, 0]], leve: null, tenu: null, dedans: 0, u: 0, amax: 0 };

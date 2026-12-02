@@ -1,4 +1,4 @@
-<title>Diagnostic SLD J1</title>
+<title>Diagnostic least-action-wm J1</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
 <style>
@@ -89,7 +89,7 @@ ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
 
 <div class="wrap">
 <header class="paper">
-  <div class="kicker">SLD · jalon J1 · regard indépendant</div>
+  <div class="kicker">least-action-wm · jalon J1 · regard indépendant</div>
   <h1>Conserver le volume n’empêche pas d’étirer : pourquoi LeHami ne lève pas le pendule faible</h1>
   <div class="byline">Demandé par Captain · 19 novembre 2026 · dépôt <code>least-action-wm</code>, commit 1145e94, plus les mesures de ce document (non commitées) · tout est calculé sur le Mac, sans dépense</div>
 </header>
@@ -105,7 +105,7 @@ Verdicts : ne pas lancer J2 tel quel est légitime. Allonger le déroulé superv
 
 <h2><span class="num">1</span>Le problème, sur un exemple</h2>
 <p>Prenez une boule de pâte à modeler et roulez-la en boudin. Son volume n’a pas changé, mais deux points qui se touchaient sont maintenant aux deux bouts. « Conserver le volume » interdit seulement de tout écraser à la fois. Cela n’interdit pas d’étirer dans une direction, à condition d’écraser dans une autre.</p>
-<p>Le prédicteur de LeHami conserve le volume de son état latent, par construction. L’idée de départ de SLD était que cette propriété garde la trace des vieilles actions : un couple donné il y a quatre secondes doit encore se lire dans l’état d’aujourd’hui, sinon le planificateur par gradient ne peut pas apprendre à pomper. La relecture critique du 15 novembre avait déjà écrit que « conserve le volume » ne veut pas dire « n’oublie pas » (constat I2). J1 montre le cas inverse, qu’on n’avait pas chiffré : le modèle n’oublie rien, il amplifie.</p>
+<p>Le prédicteur de LeHami conserve le volume de son état latent, par construction. L’idée de départ de least-action-wm était que cette propriété garde la trace des vieilles actions : un couple donné il y a quatre secondes doit encore se lire dans l’état d’aujourd’hui, sinon le planificateur par gradient ne peut pas apprendre à pomper. La relecture critique du 15 novembre avait déjà écrit que « conserve le volume » ne veut pas dire « n’oublie pas » (constat I2). J1 montre le cas inverse, qu’on n’avait pas chiffré : le modèle n’oublie rien, il amplifie.</p>
 <p>Un étirement de 14 % par image paraît petit. Sur 42 images il multiplie un écart par 221, sur 81 images par 3,3 × 10<sup>4</sup>. Le vrai pendule, le long du même plan, multiplie un écart par 6,5 sur 42 images. Le gradient que reçoit le planificateur est donc presque entièrement fait de directions que la physique ne contient pas.</p>
 
 <h2><span class="num">2</span>Le système complet</h2>
@@ -333,7 +333,7 @@ L’effet d’un couple ancien sur l’état final est le produit des pas qui le
 <h2>Références</h2>
 <ol class="refs">
 <li>Rapport d’analyse de J1, <code>reports/j1_analyse.md</code>, et règles de lecture, <code>JOURNAL.md</code>, 18 et 19 novembre 2026.</li>
-<li>Protocole SLD, 15 novembre 2026, <code>PhD_World_Models_JEPA/sld/PROTOCOLE_SLD_2026-11-15.md</code>.</li>
+<li>Protocole least-action-wm, 15 novembre 2026, <code>PhD_World_Models_JEPA/sld/PROTOCOLE_SLD_2026-11-15.md</code>.</li>
 <li>Relecture critique du socle, 15 novembre 2026, constats I2 (« conserve le volume » ne veut pas dire « n’oublie pas ») et I3.</li>
 <li>LeHami, Hamiltonian JEPA, <a href="https://arxiv.org/abs/2610.15267">arXiv:2610.15267</a>, et son code (<code>ham_flow.py</code>, <code>builders.py</code>).</li>
 <li>Chen, Zhang, Arjovsky, Bottou, <i>Symplectic Recurrent Neural Networks</i>, ICLR 2020, <a href="https://arxiv.org/abs/1909.13334">arXiv:1909.13334</a> : le saute-mouton séparable repris par LeHami.</li>

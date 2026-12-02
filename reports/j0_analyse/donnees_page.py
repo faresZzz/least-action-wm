@@ -1,4 +1,4 @@
-"""Données des figures J0 de la page (docs/figures/sld-fig-j0.js), tirées des fichiers bruts :
+"""Données des figures J0 de la page (docs/figures/lawm-fig-j0.js), tirées des fichiers bruts :
 nos sorties (runs/j0_eval) et celles des 3 graines du papier (third_party/LeHami/paper_figures/data)."""
 import csv, json, statistics as st
 from pathlib import Path
@@ -62,6 +62,6 @@ cour = {r: [e['validate/pred_loss_epoch'] for e in ep] for r, ep in courbes.item
 json.dump(dict(cases=cells, episodes=eps, courbes=cour, deroule=der), open('reports/j0_analyse/donnees_page.json', 'w'))
 for c in cells: print(c['t'], c['arm'], c['ligne'], c['mesure'], round(c['nous'], 4), [round(x, 4) for x in c['graines']], c['moy'], c['et'])
 # copie pour la page : un petit fichier de données, régénéré par ce script (ne pas l'éditer à la main)
-Path('docs/figures/sld-j0-donnees.js').write_text(
+Path('docs/figures/lawm-j0-donnees.js').write_text(
     '/* Généré par reports/j0_analyse/donnees_page.py à partir des fichiers bruts de J0 et du papier. Ne pas éditer. */\n'
-    'window.SLDJ0 = ' + json.dumps(dict(cases=cells, episodes=eps, courbes=cour, deroule=der), ensure_ascii=False) + ';\n', encoding='utf-8')
+    'window.LAWMJ0 = ' + json.dumps(dict(cases=cells, episodes=eps, courbes=cour, deroule=der), ensure_ascii=False) + ';\n', encoding='utf-8')

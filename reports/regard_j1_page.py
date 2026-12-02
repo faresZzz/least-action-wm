@@ -1,4 +1,4 @@
-"""Article of the independent review of J1: reports/regard_j1/resume.json -> reports/regard_j1/regard_sld_j1.html.
+"""Article of the independent review of J1: reports/regard_j1/resume.json -> reports/regard_j1/regard_j1.html.
 
     .venv/bin/python reports/regard_j1_resume.py && .venv/bin/python reports/regard_j1_page.py
 
@@ -338,8 +338,8 @@ def main():
     missing = sorted(set(re.findall(r"\{\{(\w+)\}\}", html)))
     if missing:
         raise SystemExit(f"placeholders without a value: {missing}")
-    (OUT / "regard_sld_j1.html").write_text(html)
-    print("written", OUT / "regard_sld_j1.html", len(html), "bytes")
+    (OUT / "regard_j1.html").write_text(html)
+    print("written", OUT / "regard_j1.html", len(html), "bytes")
 
 
 if __name__ == "__main__":

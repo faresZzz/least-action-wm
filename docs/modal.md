@@ -28,7 +28,7 @@ restée active : toujours vérifier `modal app list` après un lancement.
   reprise entre exécutions ; `volume.commit()` après écriture. Le jeu de données `data/` est hors git : le pousser une fois
   dans un Volume (`modal volume put`), pas à chaque lancement.
 - **GPU** : `gpu="T4"|"L4"|"A10"|"L40S"|"A100"|"H100"`. Les prix changent : lire https://modal.com/pricing avant de
-  chiffrer. Budget SLD : 20 à 50 $.
+  chiffrer. Budget least-action-wm : 20 à 50 $.
 - **Image** : `modal.Image.debian_slim(python_version="3.12")` puis `pip_install` ; le dépôt épingle Python 3.12 et des
   dépendances locales (`third_party/`, correctif MPS inutile sous CUDA) : à ajouter via `add_local_dir`.
 - **Correctif MPS** : écrit pour le Mac. L'image Modal copie LeHami avec ce correctif : il est sans effet sous CUDA
@@ -43,12 +43,12 @@ restée active : toujours vérifier `modal app list` après un lancement.
 .venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go    # GPU payant : feu vert de Captain
 .venv/bin/modal run --detach scripts/modal_train.py --stage J1 --arms a0q --seeds 0,1 --go
 .venv/bin/modal run scripts/modal_train.py --smoke --go                # processeur, 1 époque puis reprise (centimes)
-SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go  # pareil sur le vrai chemin GPU (accord de Captain)
+LAWM_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go  # pareil sur le vrai chemin GPU (accord de Captain)
 .venv/bin/modal run --detach scripts/modal_train.py --evaluate --go  # porte de J0 sur les points du Volume (payant)
-SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go  # toute la porte en miniature
+LAWM_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go  # toute la porte en miniature
 ```
 - **Jeux** : `data/pendulum_swingup.h5` (J0 : script de LeHami, arguments de `prepare_actuated_data.sh`) et
-  `data/weak_pendulum.h5` (J1 : `data/make_dataset.py`), envoyés une fois sur le Volume `sld-train` par le lanceur.
+  `data/weak_pendulum.h5` (J1 : `data/make_dataset.py`), envoyés une fois sur le Volume `lawm-train` par le lanceur.
 - **Reprise** : un conteneur par run, relancé par Modal après une préemption ; il repart du `last.ckpt` le plus récent
   du Volume. Le meilleur point est cherché sur tous les lancements du run (Lightning oublie son meilleur score quand
   le dossier change). Plafond 4 h par run et 1 réessai (à réajuster après la mesure de J0) ; les runs sont lancés
@@ -58,11 +58,11 @@ SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate -
   `reports/j0_gate.md`. En fumée : petits points des deux modèles, 2 épisodes, 1 graine, rapport dans `runs/j0_eval_smoke/`.
 - **Piège** : un `modal run` sans `--detach` meurt avec le terminal ou la session qui l'a lancé (Modal annule alors
   l'appel en cours). La porte attend son résultat : la lancer avec `nohup caffeinate -i …`.
-- **Piège** : même sans `--go`, `modal run` recrée un Volume `sld-train` vide ; le supprimer après un simple affichage du plan.
-- **GPU** : `SLD_GPU=L40S` par défaut ; le T4 est refusé (LeHami entraîne en bf16).
+- **Piège** : même sans `--go`, `modal run` recrée un Volume `lawm-train` vide ; le supprimer après un simple affichage du plan.
+- **GPU** : `LAWM_GPU=L40S` par défaut ; le T4 est refusé (LeHami entraîne en bf16).
 - **Fumée du 16/11** : image construite (uv sync sur notre `uv.lock`), jeu envoyé, 1 époque puis relance à 2 : la
   relance n'a entraîné que l'époque 2 (« resume OK »), points publiés. Corrigé ensuite : le chemin du meilleur point
   noté par Modal (`/__modal/volumes/<id>/…`) est ramené dans le cache du run.
-- **Nettoyer après** : `.venv/bin/modal volume delete sld-train --yes` (le stockage des Volumes est facturé, compté
+- **Nettoyer après** : `.venv/bin/modal volume delete lawm-train --yes` (le stockage des Volumes est facturé, compté
   une fois par jour, jusqu'à 4 jours après suppression) et vérifier `.venv/bin/modal app list` (rien en « running »).
-  Récupérer d'abord les points : `.venv/bin/modal volume get sld-train checkpoints/ runs/modal/`.
+  Récupérer d'abord les points : `.venv/bin/modal volume get lawm-train checkpoints/ runs/modal/`.

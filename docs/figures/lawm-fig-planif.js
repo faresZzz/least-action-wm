@@ -2,7 +2,7 @@
    Adam + projection dans [-umax, umax], un couple par bloc de 3 images, 8 départs, coût du protocole (version oracle).
    Le gradient est pris par différences centrées (même valeur que la rétropropagation à 1e-6 près) : c'est une
    illustration qui tourne dans la page, pas un résultat du projet.
-   Usage : window.figSLDPlanif(el). Dépend de d3 7.9 et de figures/sld-physique.js. Préfixe : sp-. */
+   Usage : window.figLAWMPlanif(el). Dépend de d3 7.9 et de figures/lawm-physique.js. Préfixe : sp-. */
 (function () {
   'use strict';
   var PI = Math.PI;
@@ -26,8 +26,8 @@
   function injecte() { if (document.getElementById('sp-css')) return; var s = document.createElement('style'); s.id = 'sp-css'; s.textContent = CSS; document.head.appendChild(s); }
   function fr(x, d) { return x.toFixed(d).replace('.', ','); }
 
-  window.figSLDPlanif = function (el) {
-    var Ph = window.SLDPhys; if (!Ph || !window.d3) { el.innerHTML = '<p class="nofig">Figure indisponible.</p>'; return; }
+  window.figLAWMPlanif = function (el) {
+    var Ph = window.LAWMPhys; if (!Ph || !window.d3) { el.innerHTML = '<p class="nofig">Figure indisponible.</p>'; return; }
     injecte();
     var p = Object.assign({}, Ph.P), st = { H: 42, lambda: .1, P: null, plan: null, run: false, lecture: null };
     el.innerHTML =

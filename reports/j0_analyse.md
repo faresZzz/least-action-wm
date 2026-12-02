@@ -20,7 +20,7 @@ expériences et portes »).
    du papier (corrélation moyenne 0,56) au moins autant que ses graines se suivent entre elles (0,47) ; 6 cases × 3
    paires, `table2_detail.json`. C'est compatible avec la variabilité d'une graine à l'autre, sans le démontrer : une
    part de cet accord vient simplement de ce que certains épisodes sont faciles pour tous.
-2. **Le fait central de SLD est retrouvé.** Depuis l'état encodé d'une seule image, LeHami lit la vitesse (R²(ω) de la
+2. **Le fait central de least-action-wm est retrouvé.** Depuis l'état encodé d'une seule image, LeHami lit la vitesse (R²(ω) de la
    sonde MLP 0,988 ; papier 0,987), LeWM b0s ne la lit pas (−0,011 ; papier −0,011). LeWM reconstitue la vitesse à
    partir de ses trois derniers latents : après un pas du prédicteur, une sonde MLP réajustée la lit à 0,990. Mais le
    but de la table 2 est encodé à partir d'une seule image, sans vitesse. Au critère « vitesse au but », LeWM réussit 16 %
@@ -42,7 +42,7 @@ expériences et portes »).
    cases de planification mesurées (R = 9 et 6, trois critères), au-dessus des trois graines du papier dans 5. Ces cases
    viennent du même modèle et ne sont pas indépendantes. Cause inconnue : chance, choix du meilleur point par l'erreur de
    validation, jeu régénéré non identique octet pour octet. Rien à corriger, mais J1 ne doit pas s'appuyer sur ce surplus.
-7. **J0 ne teste rien de SLD.** La table 2 n'est pas une levée depuis le bas : départs et buts sont pris dans des
+7. **J0 ne teste rien de least-action-wm.** La table 2 n'est pas une levée depuis le bas : départs et buts sont pris dans des
    trajectoires enregistrées du jeu de LeHami (masses et longueurs variées), le but 30 images plus loin, avec le CEM de
    LeHami et sans effort. Le pendule faible, le levé depuis le repos, le gradient, GRASP, les horizons 42 et 81, l'effort :
    tout cela commence en J1.

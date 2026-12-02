@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="commun.css">
 <style>
-  /* Page SLD : une colonne de lecture, un sommaire collant à gauche sur grand écran, le « tableau » sombre pour figures et preuves. */
+  /* Page least-action-wm : une colonne de lecture, un sommaire collant à gauche sur grand écran, le « tableau » sombre pour figures et preuves. */
   .schema svg { width: 100%; height: auto; display: block; }
   .schema .bx { fill: #161a22; stroke: var(--board-line); stroke-width: 1.2; }
   .schema .bx.hi { stroke: var(--c-x); }
@@ -712,7 +712,7 @@
     <p><b>Les deux affirmations.</b> L’affirmation 1 (la mémoire) est lisible selon la règle mais vide : LeHami étant à zéro sous le gradient comme sous le CEM, la différence ne mesure que l’avantage du gradient pour LeWM (−3,6 épisodes, intervalle [−5,0 ; −2,2]). L’affirmation 2 (la moindre action) n’est pas lisible : seules 2 graines ont un départ levé à la fois par LeHami et par son jumeau, il en faut 3. Les rares levées de LeHami coûtent 21 fois l’effort optimal, contre 2 fois pour LeWM.</p>
   </div>
   <div class="prose">
-    <p><b>Le diagnostic (19 novembre, sur le Mac, sans dépense).</b> L’erreur de LeHami à un pas n’est pas pire que celle de son jumeau. C’est la suite qui casse : ses déroulés s’étirent de 0,06 à 0,14 par image dans 7 à 14 directions (le même modèle entraîné sur le jeu de J0 : moins de 0,01). La cause trouvée : son énergie cinétique apprise a une courbure négative dans 8 à 13 directions sur 32, parce que l’impulsion, calculée par différence de 4 images, n’est plus une vitesse quand le latent se replie (rang 3,5 à 4,1 sur un tour du pendule, contre 1,1 en J0). Rapport : <code>reports/regard_j1/regard_sld_j1.html</code>.</p>
+    <p><b>Le diagnostic (19 novembre, sur le Mac, sans dépense).</b> L’erreur de LeHami à un pas n’est pas pire que celle de son jumeau. C’est la suite qui casse : ses déroulés s’étirent de 0,06 à 0,14 par image dans 7 à 14 directions (le même modèle entraîné sur le jeu de J0 : moins de 0,01). La cause trouvée : son énergie cinétique apprise a une courbure négative dans 8 à 13 directions sur 32, parce que l’impulsion, calculée par différence de 4 images, n’est plus une vitesse quand le latent se replie (rang 3,5 à 4,1 sur un tour du pendule, contre 1,1 en J0). Rapport : <code>reports/regard_j1/regard_j1.html</code>.</p>
     <p><b>La porte gratuite (adoptée le 23 novembre).</b> Avant toute évaluation payante, trois contrôles sur le Mac : l’erreur à un pas entre 5 et 8 rad/s, sous 0,30 fois celle de « rien ne bouge » ; l’étirement, au plus 0,05 par image de plus que le vrai pendule ; la réponse au plus vieux couple, entre 0,1 et 10 fois la vraie. Les 5 LeHami de J1 sont arrêtés aux trois. La porte est nécessaire, pas suffisante, et ses seuils ont été posés après J1.</p>
     <p><b>Le lot J1-bis (23 novembre, 1,42 $ sur Vast).</b> Trois variantes de LeHami, trois graines chacune, règles et prédictions écrites avant : <b>V</b> entraîné sur 9 pendules (longueurs et masses variées, couple proportionnel au poids) ; <b>K</b> avec l’énergie cinétique de la mécanique, K = ½ ‖L p‖², toujours positive ; <b>VK</b> les deux. Les 9 modèles passent la porte. Quatre prédictions sur cinq tiennent ; la cinquième (rang du latent au plus 2) est réfutée de peu pour VK (2,04).</p>
     <p><b>L’évaluation en boucle fermée (24 novembre, 3,34 $ avec les jumeaux).</b> Chaque bras pilote le pendule de 1 kg et 1 m depuis les images : 40 façons de planifier, 20 départs, 3 graines, soit 2 400 essais. Résultat : V monte le pendule 9 fois et ne le garde jamais, moins souvent qu’un couple tiré au hasard. VK le garde 5 fois, K 20 fois. Leurs jumeaux LeWM le gardent 141 fois (jeu varié) et 144 fois (jeu de J1). Contre son jumeau, K fait moins bien de façon lisible (−4,7 épisodes gardés sur 20 [−7,5 ; −1,8], gradient, 81 images). Pour V et VK, la comparaison ne départage rien : sur le jeu varié, le jumeau lui-même est presque au plancher à 81 images. Les deux prédictions écrites avant sont réfutées. Ce que ça établit : passer la porte ne suffit pas pour planifier, et le modèle le plus précis à un pas (V) est le pire en boucle fermée. Pourquoi, c’est la question du diagnostic en cours.</p>
@@ -782,8 +782,8 @@
   <div class="sources">
     <p class="label">Sources du projet</p>
     <ul>
-      <li>Plan scientifique validé : <a href="https://claude.ai/artifact/8UKxuYaXivufm7BNTTnC5a">SLD : plan scientifique</a> · copie <code>sld/PLAN_SCIENTIFIQUE_SLD_2026-11-14.md</code></li>
-      <li>Protocole, qui fait foi : <a href="https://claude.ai/artifact/7jbJdMnXg2QJAXCcJrAHPS">SLD : protocole</a> · copie <code>sld/PROTOCOLE_SLD_2026-11-15.md</code></li>
+      <li>Plan scientifique validé : <a href="https://claude.ai/artifact/8UKxuYaXivufm7BNTTnC5a">least-action-wm : plan scientifique</a> · copie <code>sld/PLAN_SCIENTIFIQUE_SLD_2026-11-14.md</code></li>
+      <li>Protocole, qui fait foi : <a href="https://claude.ai/artifact/7jbJdMnXg2QJAXCcJrAHPS">least-action-wm : protocole</a> · copie <code>sld/PROTOCOLE_SLD_2026-11-15.md</code></li>
       <li>Relecture critique : <a href="https://claude.ai/artifact/CvdBxuK79Z5LEHoxif2FNn">least-action-wm : relecture critique du socle</a></li>
       <li>Contrôle de la théorie : <code>sld/theorie/verif_gramien.py</code></li>
       <li>État de l’art du 14 novembre (SALT et les autres papiers) : <code>sld/ETAT_DE_L_ART_SLD_2026-11-14.md</code> · cycle 1 : <code>sld/TOPO_SIMPLE_SLD_2026-11-14.md</code></li>
@@ -823,16 +823,16 @@
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/katex/auto-render.min.js"></script>
 <script src="vendor/d3/d3.min.js"></script>
-<script src="figures/sld-physique.js"></script>
-<script src="figures/sld-fig-balancoire.js"></script>
-<script src="figures/sld-fig-memoire.js"></script>
-<script src="figures/sld-fig-planif.js"></script>
-<script src="figures/sld-fig-gramien.js"></script>
-<script src="figures/sld-j0-donnees.js"></script>
-<script src="figures/sld-j0-cloture.js"></script>
-<script src="figures/sld-fig-j0.js"></script>
-<script src="figures/sld-j1-donnees.js"></script>
-<script src="figures/sld-fig-j1.js"></script>
+<script src="figures/lawm-physique.js"></script>
+<script src="figures/lawm-fig-balancoire.js"></script>
+<script src="figures/lawm-fig-memoire.js"></script>
+<script src="figures/lawm-fig-planif.js"></script>
+<script src="figures/lawm-fig-gramien.js"></script>
+<script src="figures/lawm-j0-donnees.js"></script>
+<script src="figures/lawm-j0-cloture.js"></script>
+<script src="figures/lawm-fig-j0.js"></script>
+<script src="figures/lawm-j1-donnees.js"></script>
+<script src="figures/lawm-fig-j1.js"></script>
 <script>
 (function () {
   'use strict';
@@ -842,17 +842,17 @@
     trust: true, strict: false, throwOnError: false
   });
   // Figures
-  [['fig-balancoire', 'figSLDBalancoire'], ['fig-memoire', 'figSLDMemoire'], ['fig-planif', 'figSLDPlanif'], ['fig-gramien', 'figSLDGramien'], ['fig-j0-carte', 'figSLDJ0Carte'], ['fig-j0-episodes', 'figSLDJ0Episodes'], ['fig-j0-courbes', 'figSLDJ0Courbes'], ['fig-j0-deroule', 'figSLDJ0Deroule'], ['fig-j0-geometrie', 'figSLDJ0Geometrie'], ['fig-j1-tenus', 'figSLDJ1Tenus']].forEach(function (f) {
+  [['fig-balancoire', 'figLAWMBalancoire'], ['fig-memoire', 'figLAWMMemoire'], ['fig-planif', 'figLAWMPlanif'], ['fig-gramien', 'figLAWMGramien'], ['fig-j0-carte', 'figLAWMJ0Carte'], ['fig-j0-episodes', 'figLAWMJ0Episodes'], ['fig-j0-courbes', 'figLAWMJ0Courbes'], ['fig-j0-deroule', 'figLAWMJ0Deroule'], ['fig-j0-geometrie', 'figLAWMJ0Geometrie'], ['fig-j1-tenus', 'figLAWMJ1Tenus']].forEach(function (f) {
     var el = document.getElementById(f[0]);
     try { if (el && window[f[1]]) window[f[1]](el); } catch (e) { el.innerHTML = '<p class="nofig">La figure n’a pas pu se dessiner.</p>'; }
   });
   // Thème
   var btn = document.getElementById('theme'), root = document.documentElement;
-  try { var t = localStorage.getItem('sld-theme'); if (t) root.setAttribute('data-theme', t); } catch (e) {}
+  try { var t = localStorage.getItem('lawm-theme'); if (t) root.setAttribute('data-theme', t); } catch (e) {}
   btn.addEventListener('click', function () {
     var sombre = root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     var n = sombre ? 'light' : 'dark'; root.setAttribute('data-theme', n);
-    try { localStorage.setItem('sld-theme', n); } catch (e) {}
+    try { localStorage.setItem('lawm-theme', n); } catch (e) {}
   });
   // Barre de lecture et sommaire actif
   var barre = document.getElementById('barre');
@@ -868,7 +868,7 @@
   sommaire(); mq.addEventListener('change', sommaire);
 
   // Ouverture : le pendule qui se balance (règle de pompage, vraie physique, moteur 4 N·m)
-  var cv = document.getElementById('hero'), Ph = window.SLDPhys;
+  var cv = document.getElementById('hero'), Ph = window.LAWMPhys;
   if (!cv || !Ph) return;
   var ctx = cv.getContext('2d'), p = Object.assign({}, Ph.P), W = cv.width, H = cv.height;
   var calme = matchMedia('(prefers-reduced-motion: reduce)').matches;

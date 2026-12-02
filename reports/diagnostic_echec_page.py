@@ -1,4 +1,4 @@
-"""Build the diagnostic article from its numbers: reports/diagnostic_echec/diagnostic_sld.html.
+"""Build the diagnostic article from its numbers: reports/diagnostic_echec/diagnostic.html.
 
     .venv/bin/python reports/diagnostic_echec_page.py     # rerun when an evaluation arrives; missing counts show "à venir"
 
@@ -144,9 +144,9 @@ def main():
     style = (REP / "_style.html").read_text()
     html = ("<title>Pourquoi LeHami échoue encore</title>\n<meta name='claude:viewport-fit-sides' content='cover'>\n"
             + (REP / "_fonts.html").read_text() + style + "\n<div class='wrap'>\n" + text + "</div>\n")  # the Artifact skeleton adds doctype, head and body
-    (REP / "diagnostic_sld.html").write_text(html)
+    (REP / "diagnostic.html").write_text(html)
     left = [line for line in html.splitlines() if "{{" in line]
-    print("écrit", REP / "diagnostic_sld.html", "| clés non remplies :", len(left))
+    print("écrit", REP / "diagnostic.html", "| clés non remplies :", len(left))
 
 
 if __name__ == "__main__":

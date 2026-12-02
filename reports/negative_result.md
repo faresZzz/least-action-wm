@@ -119,5 +119,5 @@ step 7a; commits 9d0e329 and b2c5541).
 Raw outputs are not in git; the verdict-bearing files are archived with their hashes, see `evidence/README.md`.
 Rules and readings: `reports/diagnostic_cause/regles.md` (steps 1 to 9), `JOURNAL.md` (19 to 26 November).
 Scripts: `scripts/diagnostic_cause.py`, `scripts/diagnostic_pente.py`, `scripts/eval_sigma_but.py`,
-`scripts/diagnostic_echec.py`, `scripts/ensemble_pessimisme.py`, `scripts/boucle_donnees.py`; closed-loop tables `reports/j1bis_analyse/tables.md`. Project page: `docs/sld.html`
+`scripts/diagnostic_echec.py`, `scripts/ensemble_pessimisme.py`, `scripts/boucle_donnees.py`; closed-loop tables `reports/j1bis_analyse/tables.md`. Project page: `docs/index.html`
 (French).

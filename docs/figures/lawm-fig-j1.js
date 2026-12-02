@@ -1,6 +1,6 @@
-/* Figure de J1 (planificateurs), dessinée à partir de window.SLDJ1 (sld-j1-donnees.js). Dépend de d3 7.9. Préfixe CSS : j1-.
-   - figSLDJ1Tenus(el) : épisodes tenus sur 20, un panneau par planificateur, une courbe par bras (moyenne des graines + points).
-   figSLDJ1Tenus.verifier() renvoie le nombre de séries (bras|planificateur) dont une moyenne sur les graines atteint la porte. */
+/* Figure de J1 (planificateurs), dessinée à partir de window.LAWMJ1 (lawm-j1-donnees.js). Dépend de d3 7.9. Préfixe CSS : j1-.
+   - figLAWMJ1Tenus(el) : épisodes tenus sur 20, un panneau par planificateur, une courbe par bras (moyenne des graines + points).
+   figLAWMJ1Tenus.verifier() renvoie le nombre de séries (bras|planificateur) dont une moyenne sur les graines atteint la porte. */
 (function () {
   'use strict';
   var CSS = [
@@ -11,16 +11,16 @@
     '.j1-line{fill:none;stroke-width:2}.j1-ref{stroke-width:1;stroke-dasharray:2 3}.j1-reft{font-size:10px}'
   ].join('');
   function injecte() { if (document.getElementById('j1-css')) return; var s = document.createElement('style'); s.id = 'j1-css'; s.textContent = CSS; document.head.appendChild(s); }
-  function absent(el) { if (window.d3 && window.SLDJ1) return false; el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return true; }
+  function absent(el) { if (window.d3 && window.LAWMJ1) return false; el.innerHTML = '<p class="nofig">Figure indisponible (d3 ou données manquantes).</p>'; return true; }
   var ORDRE = ['gd', 'cem', 'cem_lehami', 'grasp'];
   var BRAS = ['a0q', 'b0s', 'b3f'];
   var COUL = { a0q: 'var(--c-grid)', b0s: 'var(--c-x)', b3f: 'var(--c-j)', oracle: 'var(--board-soft)' };
   function moy(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
   function serie(D, arm, pl) { var s = D.held[arm + '|' + pl]; return s && s.length ? s : null; }
 
-  window.figSLDJ1Tenus = function (el) {
+  window.figLAWMJ1Tenus = function (el) {
     if (absent(el)) return; injecte();
-    var D = window.SLDJ1, H = D.H, noms = D.planners, bras = D.arms;
+    var D = window.LAWMJ1, H = D.H, noms = D.planners, bras = D.arms;
     var etroit = el.clientWidth < 640, nc = etroit ? 2 : 4, nl = Math.ceil(ORDRE.length / nc);
     var W = Math.max(el.clientWidth, 280), pw = W / nc, ph = 190;
     var m = { l: 40, r: 10, t: 26, b: 38 };
@@ -69,8 +69,8 @@
     });
   };
 
-  window.figSLDJ1Tenus.verifier = function () {
-    var D = window.SLDJ1, n = 0;
+  window.figLAWMJ1Tenus.verifier = function () {
+    var D = window.LAWMJ1, n = 0;
     Object.keys(D.held).forEach(function (k) {
       if (D.held[k].some(function (v) { return v.length && moy(v) >= D.gate; })) n++;
     });

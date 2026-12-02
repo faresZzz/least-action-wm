@@ -1,7 +1,7 @@
 """The job that runs INSIDE a RunPod pod: k trainings side by side, a divergence watchdog, a hard deadline, results
 packed for the Mac, and the pod stopped or deleted at the end so that nothing is paid for after the work.
 
-    python -m least_action_wm.run.pod_job            # reads the job from $SLD_JOB (JSON), see `Job`
+    python -m least_action_wm.run.pod_job            # reads the job from $LAWM_JOB (JSON), see `Job`
 
 Everything lives under `home` (default /workspace/home): on RunPod the volume disk survives a *stop* (the container
 disk does not), so a pod that stops itself without having delivered its results can still be read later.
@@ -88,7 +88,7 @@ class Job:
 
     @classmethod
     def from_env(cls, env=os.environ):
-        return cls(**json.loads(env["SLD_JOB"]))
+        return cls(**json.loads(env["LAWM_JOB"]))
 
     def to_runs(self) -> list[Run]:
         want = {tuple(r.split(":")) for r in self.runs}

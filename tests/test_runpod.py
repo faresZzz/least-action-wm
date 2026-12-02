@@ -11,14 +11,14 @@ from least_action_wm.run import runpod as rp
 
 
 def test_create_body_carries_the_job_and_the_boot_script_but_no_key():
-    b = rp.create_body({"SLD_JOB": "{}"}, gpu="NVIDIA GeForce RTX 4090", cloud="COMMUNITY", disk_gb=40, min_vcpu=16,
+    b = rp.create_body({"LAWM_JOB": "{}"}, gpu="NVIDIA GeForce RTX 4090", cloud="COMMUNITY", disk_gb=40, min_vcpu=16,
                        min_ram_gb=48, name="t", boot="echo hi")
     assert b["gpu"] == {"id": "NVIDIA GeForce RTX 4090", "count": 1, "minVcpuCountPerGpu": 16, "minRamPerGpu": 48,
                         "minCudaVersion": "13.0"}
     assert b["cloud"] == "COMMUNITY" and b["disk"] == 40 and "22/tcp" in b["ports"]
-    assert base64.b64decode(b["env"]["SLD_BOOT"]).decode() == "echo hi"
+    assert base64.b64decode(b["env"]["LAWM_BOOT"]).decode() == "echo hi"
     assert "RUNPOD_API_KEY" not in json.dumps(b) and "Bearer" not in json.dumps(b)  # nothing secret in the request body
-    leaky = rp.create_body({"SLD_JOB": "{}", "RUNPOD_API_KEY": "k"}, gpu="g", cloud="COMMUNITY", disk_gb=1, min_vcpu=1,
+    leaky = rp.create_body({"LAWM_JOB": "{}", "RUNPOD_API_KEY": "k"}, gpu="g", cloud="COMMUNITY", disk_gb=1, min_vcpu=1,
                            min_ram_gb=1, name="t", boot="x")
     assert "RUNPOD_API_KEY" in json.dumps(leaky)  # the guard above does catch a body that carries a key
 
@@ -62,26 +62,26 @@ def test_one_time_codes_differ_from_their_first_characters():
         return len(set(codes)) == 200 and len({c[:5] for c in codes}) > 190 and all(len(c) >= 16 for c in codes)
     assert ok(rp.one_time_code)
     import secrets
-    assert not ok(lambda: "sld-" + secrets.token_hex(6))  # broken: the 17/11 codes, all in one room
+    assert not ok(lambda: "lawm-" + secrets.token_hex(6))  # broken: the 17/11 codes, all in one room
 
 
-SEND_OUT = "sending 'sld_bundle.tar.gz' (218.7 MB)\ncode is: sld-5c3084525f90-7\non the other computer run\n"
+SEND_OUT = "sending 'lawm_bundle.tar.gz' (218.7 MB)\ncode is: lawm-5c3084525f90-7\non the other computer run\n"
 
 
 def test_printed_code_keeps_the_relay_index():
-    assert rp.printed_code(SEND_OUT) == "sld-5c3084525f90-7"
+    assert rp.printed_code(SEND_OUT) == "lawm-5c3084525f90-7"
     assert rp.printed_code("connecting...") is None  # not printed yet: wait, do not guess
     stripped = lambda t: rp.printed_code(t).rsplit("-", 1)[0]  # broken: the phrase alone (what failed on 17/11)
-    assert stripped(SEND_OUT) != "sld-5c3084525f90-7"
+    assert stripped(SEND_OUT) != "lawm-5c3084525f90-7"
 
 
 def test_receive_any_finds_the_index_the_sender_picked():
     tried = []
-    ok = lambda code: tried.append(code) or code == "sld-x-7"
-    assert rp.receive_any("sld-x", ok) == "sld-x-7" and tried[-1] == "sld-x-7" and len(tried) == 8
-    assert rp.receive_any("sld-x", lambda c: False) is None  # nobody sending: gives up, does not loop forever
+    ok = lambda code: tried.append(code) or code == "lawm-x-7"
+    assert rp.receive_any("lawm-x", ok) == "lawm-x-7" and tried[-1] == "lawm-x-7" and len(tried) == 8
+    assert rp.receive_any("lawm-x", lambda c: False) is None  # nobody sending: gives up, does not loop forever
     phrase_only = lambda phrase, run: phrase if run(phrase) else None  # broken: the code without its index
-    assert phrase_only("sld-x", ok) is None
+    assert phrase_only("lawm-x", ok) is None
 
 
 def test_the_host_driver_must_run_the_locked_torch():

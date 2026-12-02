@@ -4,7 +4,7 @@ L'Artifact enveloppe lui-même la page dans <!doctype html><html><head><body> : 
 ces balises (et les deux meta que l'enveloppe fournit déjà) d'une copie de la page.
 La page locale reste un document HTML complet, à ouvrir tel quel dans un navigateur.
 
-Usage : python3 preparer_artifact.py sld.html  ->  _artifact/sld.html
+Usage : python3 preparer_artifact.py index.html  ->  _artifact/index.html
 """
 
 import re
@@ -31,4 +31,4 @@ def preparer(nom: str) -> Path:
 
 
 if __name__ == "__main__":
-    print(preparer(sys.argv[1] if len(sys.argv) > 1 else "sld.html"))
+    print(preparer(sys.argv[1] if len(sys.argv) > 1 else "index.html"))

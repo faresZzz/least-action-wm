@@ -224,11 +224,11 @@ def test_dry_run_passes_the_stage_to_every_child(tmp_path, monkeypatch, capsys):
 
 def test_sibling_filter_preserves_own_and_unrelated_instances():
     launcher = script("vast_run")
-    rows = [dict(id=1, label="sld-fleet-abc-old"), dict(id=2, label="sld-fleet-other-old"),
-            dict(id=3, label="sld-fleet-abc-mine"), dict(id=4, label="legacy")]
+    rows = [dict(id=1, label="lawm-fleet-abc-old"), dict(id=2, label="lawm-fleet-other-old"),
+            dict(id=3, label="lawm-fleet-abc-mine"), dict(id=4, label="legacy")]
 
     def ok(fn):
-        return ([r["id"] for r in fn(rows, [4], "abc", "sld-fleet-abc-mine")] == [2, 3]
+        return ([r["id"] for r in fn(rows, [4], "abc", "lawm-fleet-abc-mine")] == [2, 3]
                 and [r["id"] for r in fn(rows, [4])] == [1, 2, 3])
 
     def ignores_own(rows, ignore=(), fleet="", own_label=""):
@@ -401,7 +401,7 @@ def test_fleet_launcher_reconciles_siblings_streams_live_and_checks_only_itself(
             return {}
 
         def listing(key):
-            rows = [dict(id=99, label="sld-fleet-abc-sibling", actual_status="running"),
+            rows = [dict(id=99, label="lawm-fleet-abc-sibling", actual_status="running"),
                     dict(id=88, label="unrelated-ignored", actual_status="running")]
             if state["creates"] >= 2:
                 rows.append(dict(id=77, label="another-project", actual_status="running"))
@@ -438,7 +438,7 @@ def test_fleet_launcher_reconciles_siblings_streams_live_and_checks_only_itself(
         out = next(base.iterdir())
         metadata = json.loads((out / "live" / "instance.json").read_text())
         return (state["creates"] == 2 and not state["exists"] and state["copies"] == 2
-                and state["label"].startswith("sld-fleet-abc-")
+                and state["label"].startswith("lawm-fleet-abc-")
                 and (out / "live" / "logs" / "J1_a0q_s0.log").read_text() == log([.5])
                 and metadata["id"] == 123 and metadata["dph_total"] == .2 and metadata["start_date"] == 100
                 and metadata["ssh"] == ["example.invalid", 32001] and metadata["gpu_name"] == "test GPU"

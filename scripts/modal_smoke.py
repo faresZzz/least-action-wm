@@ -8,7 +8,7 @@ import subprocess
 
 import modal
 
-app = modal.App("sld-modal-smoke")
+app = modal.App("lawm-modal-smoke")
 image = modal.Image.debian_slim(python_version="3.12")
 GPU = "T4"  # le moins cher ; le test garde ce choix économique
 CHEAP_GPUS = {"T4", "L4"}

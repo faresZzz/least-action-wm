@@ -3,19 +3,19 @@
     .venv/bin/modal run scripts/modal_train.py --stage J0                 # prints the plan, launches NOTHING
     .venv/bin/modal run --detach scripts/modal_train.py --stage J0 --go   # paid GPU: only with Captain's go-ahead
     .venv/bin/modal run scripts/modal_train.py --smoke --go               # CPU, 2 tiny epochs + resume (cents)
-    SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go   # same on the real GPU path (cents)
+    LAWM_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --go   # same on the real GPU path (cents)
     .venv/bin/modal run --detach scripts/modal_train.py --evaluate --go   # J0 gate on the Volume's checkpoints (paid)
-    SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go   # whole gate, tiny (cents)
-    SLD_GPU=L4 .venv/bin/modal run scripts/modal_train.py --bench --go   # one full J0 epoch per arm on this card
+    LAWM_GPU=L4 .venv/bin/modal run scripts/modal_train.py --smoke --gpu --evaluate --go   # whole gate, tiny (cents)
+    LAWM_GPU=L4 .venv/bin/modal run scripts/modal_train.py --bench --go   # one full J0 epoch per arm on this card
     nohup caffeinate -i .venv/bin/modal run scripts/modal_train.py --rollout --go &   # run_eval.py alone on J0 (17/11)
     nohup caffeinate -i .venv/bin/modal run scripts/modal_train.py --devis --go &     # the quote's GPU timings (17/11)
 
 Each run calls `least_action_wm.run.train.train`, the same code as on the Mac. Modal restarts a preempted container on
 the same input, and `train` then resumes from the newest last.ckpt on the Volume; a run already finished is only
-published again. Volume `sld-train`: datasets/ (uploaded once from data/), checkpoints/ (LeHami's layout, best.ckpt
+published again. Volume `lawm-train`: datasets/ (uploaded once from data/), checkpoints/ (LeHami's layout, best.ckpt
 + last.ckpt + config.yaml + done.json per run), spt/ (the Manager's caches), logs/. Fetch results with
-`.venv/bin/modal volume get sld-train checkpoints/<dir> runs/modal/`. A smoke run lives under smoke/, never mixed
-with the real runs; delete it with `.venv/bin/modal volume rm -r sld-train smoke`. After any launch: `.venv/bin/modal app list`.
+`.venv/bin/modal volume get lawm-train checkpoints/<dir> runs/modal/`. A smoke run lives under smoke/, never mixed
+with the real runs; delete it with `.venv/bin/modal volume rm -r lawm-train smoke`. After any launch: `.venv/bin/modal app list`.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ import modal
 ROOT = Path(__file__).resolve().parents[1]
 APP = "/app"
 VOL = "/vol"
-GPU = os.environ.get("SLD_GPU", "L40S")  # the protocol's estimate is on an L40S
+GPU = os.environ.get("LAWM_GPU", "L40S")  # the protocol's estimate is on an L40S
 BF16_GPUS = {"L4", "A10", "A10G", "L40S", "A100", "A100-40GB", "A100-80GB", "H100", "H200", "B200"}
 DATASETS = {"J0": "pendulum_swingup.h5", "J1": "weak_pendulum.h5"}
 SKIP = ["**/.git", "**/.git/**", "**/__pycache__/**", "**/*.h5", "**/*.ckpt", "**/results/**", "**/logs/**",
@@ -37,10 +37,10 @@ SMOKE = ["trainer.max_epochs=2", "+trainer.limit_train_batches=3", "+trainer.lim
 BENCH = ["trainer.max_epochs=1", "+trainer.enable_progress_bar=false"]  # one full epoch, LeHami's batch unchanged
 
 if GPU not in BF16_GPUS:  # LeHami trains in bf16-mixed; a T4 has no bf16
-    raise SystemExit(f"SLD_GPU={GPU}: LeHami's bf16-mixed needs one of {sorted(BF16_GPUS)}")
+    raise SystemExit(f"LAWM_GPU={GPU}: LeHami's bf16-mixed needs one of {sorted(BF16_GPUS)}")
 
-app = modal.App("sld-train")
-volume = modal.Volume.from_name("sld-train", create_if_missing=True, version=2)
+app = modal.App("lawm-train")
+volume = modal.Volume.from_name("lawm-train", create_if_missing=True, version=2)
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("uv==0.11.7")
@@ -266,11 +266,11 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         except Exception as e:  # noqa: BLE001 - keep the values of k already measured
             print("bench_k_gpu failed:", repr(e)[:300])
             out.write_bytes(b"".join(volume.read_file("/bench_k.json")))
-        print("written", out, "- now delete the Volume: .venv/bin/modal volume delete sld-train")
+        print("written", out, "- now delete the Volume: .venv/bin/modal volume delete lawm-train")
         return
     if devis:
         if smoke or evaluate or bench or rollout or stage != "J0" or arms or seeds:
-            raise SystemExit("--devis times b3f's epoch and the planners' primitives on SLD_GPU, alone")
+            raise SystemExit("--devis times b3f's epoch and the planners' primitives on LAWM_GPU, alone")
         print(f"J0 quote on GPU {GPU}: planner primitives of a0q, b0s, b3f (its timed epoch's point); 5 min at most")
         if not go:
             print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
@@ -285,11 +285,11 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         except Exception as e:  # noqa: BLE001 - a timeout still leaves the models already timed on the Volume
             print("devis_gpu failed:", repr(e)[:300])
             (out / "devis_gpu.json").write_bytes(b"".join(volume.read_file("/devis_gpu.json")))
-        print("written", out / "devis_gpu.json", "- now delete the Volume: .venv/bin/modal volume delete sld-train")
+        print("written", out / "devis_gpu.json", "- now delete the Volume: .venv/bin/modal volume delete lawm-train")
         return
     if rollout:
         if smoke or evaluate or bench or stage != "J0" or arms or seeds:
-            raise SystemExit("--rollout reruns run_eval.py alone on both J0 checkpoints, on SLD_GPU")
+            raise SystemExit("--rollout reruns run_eval.py alone on both J0 checkpoints, on LAWM_GPU")
         print(f"J0 rollout rerun on GPU {GPU}: run_eval.py only, both arms, 35 min at most")
         if not go:
             print("Nothing launched: add --go (paid GPU needs Captain's go-ahead).")
@@ -300,10 +300,10 @@ def main(stage: str = "J0", arms: str = "", seeds: str = "", go: bool = False, s
         for rel, data in rollout_gpu.remote().items():
             (out / rel).parent.mkdir(parents=True, exist_ok=True)
             (out / rel).write_bytes(data)
-        print("written under", out, "- now delete the Volume: .venv/bin/modal volume delete sld-train")
+        print("written under", out, "- now delete the Volume: .venv/bin/modal volume delete lawm-train")
         return
     if bench and (smoke or evaluate or stage != "J0"):
-        raise SystemExit("--bench times one full J0 epoch per arm on SLD_GPU, alone")
+        raise SystemExit("--bench times one full J0 epoch per arm on LAWM_GPU, alone")
     if bench:
         print(f"bench GPU {GPU}: one full epoch of " + ", ".join(r.key for r in runs))
     if evaluate:

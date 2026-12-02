@@ -106,7 +106,7 @@ def main():
         stop.set()
     pack(home, home / "result.tar.gz", verdicts, results)
     (home / "DONE").touch()
-    until = time.monotonic() + float(os.environ.get("SLD_FETCH_WAIT_MIN", "30")) * 60
+    until = time.monotonic() + float(os.environ.get("LAWM_FETCH_WAIT_MIN", "30")) * 60
     while not (home / "FETCHED").exists() and time.monotonic() < until:
         time.sleep(5)
     end_instance(exit_action((home / "FETCHED").exists()))

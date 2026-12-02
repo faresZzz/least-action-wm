@@ -77,11 +77,11 @@ def test_pack_keeps_checkpoints_and_logs_and_drops_spt_ckpts(tmp_path):
 def test_job_runs_include_trial_seeds():
     job = pj.Job(stage="J1", runs=["a0q:100", "b3f:0"])
     assert [r.key for r in job.to_runs()] == ["J1_a0q_s100", "J1_b3f_s0"]
-    assert pj.Job.from_env({"SLD_JOB": json.dumps({"stage": "J1", "runs": ["a0q:0"], "k": 2})}).k == 2
+    assert pj.Job.from_env({"LAWM_JOB": json.dumps({"stage": "J1", "runs": ["a0q:0"], "k": 2})}).k == 2
 
 
 def test_bench_job_is_read_from_the_environment_and_its_file_is_packed(tmp_path):
-    job = pj.Job.from_env({"SLD_JOB": json.dumps({"stage": "J1", "bench": {"arm": "b3f", "ks": [1, 2], "steps": 50}})})
+    job = pj.Job.from_env({"LAWM_JOB": json.dumps({"stage": "J1", "bench": {"arm": "b3f", "ks": [1, 2], "steps": 50}})})
     assert job.bench["ks"] == [1, 2] and job.runs == []
     home = tmp_path / "h"
     home.mkdir()

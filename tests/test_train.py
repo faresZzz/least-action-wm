@@ -174,7 +174,7 @@ def test_epochs_of_last_launch():
 
 # ---------- the Modal script refuses a card without bf16 ----------
 def load_modal_script(gpu, monkeypatch):
-    monkeypatch.setenv("SLD_GPU", gpu)
+    monkeypatch.setenv("LAWM_GPU", gpu)
     spec = importlib.util.spec_from_file_location("modal_train", ROOT / "scripts" / "modal_train.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)  # builds the image and app objects lazily: nothing is sent to Modal

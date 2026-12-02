@@ -2,8 +2,8 @@
    Cinq formes : rotation, contraction, cisaillement, point haut (hyperbolique), pendule amorti (linéarisé en bas).
    Gauche : lambda_min et lambda_max de W_H selon H (échelles log). Droite : l'ellipse des arrivées atteignables
    avec un effort unité, { J a : |a| <= 1 } = W_H^(1/2) (disque unité), à l'horizon choisi.
-   Usage : window.figSLDGramien(el). Dépend de d3 7.9. Préfixe : sg-.
-   window.figSLDGramien.verifier() contrôle les formules fermées du cisaillement et de la rotation. */
+   Usage : window.figLAWMGramien(el). Dépend de d3 7.9. Préfixe : sg-.
+   window.figLAWMGramien.verifier() contrôle les formules fermées du cisaillement et de la rotation. */
 (function () {
   'use strict';
   var HMAX = 400;
@@ -73,7 +73,7 @@
       dit: 'Sans frottement, le gramien croît sans fin. Avec un frottement γ, il plafonne après un temps d’ordre 1/γ : se contracter devient alors juste, et l’avantage d’une structure conservative doit fondre.' }
   };
 
-  window.figSLDGramien = function (el) {
+  window.figLAWMGramien = function (el) {
     if (!window.d3) { el.innerHTML = '<p class="nofig">Figure indisponible.</p>'; return; }
     injecte();
     var st = { mode: 'cisaillement', par: .5, H: 60, run: false };
@@ -149,7 +149,7 @@
     mode(st.mode);
   };
 
-  window.figSLDGramien.verifier = function () {
+  window.figLAWMGramien.verifier = function () {
     var c = .5, H = 300, s = serie([[1, 0], [c, 1]], [1, 0])[H - 1].W;
     var att = [H, c * H * (H - 1) / 2, c * c * (H - 1) * H * (2 * H - 1) / 6];
     var detAtt = c * c * H * H * (H - 1) * (H + 1) / 12, det = s[0] * s[2] - s[1] * s[1];

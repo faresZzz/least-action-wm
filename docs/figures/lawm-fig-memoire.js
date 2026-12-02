@@ -1,8 +1,8 @@
 /* Figure « La mémoire d'une vieille action » : un petit oscillateur latent, pas de saute-mouton (volume conservé)
    contre le même pas multiplié par rho < 1 (volume qui se contracte). Une poussée donnée au pas 0 sépare deux
    trajectoires jumelles ; on suit l'écart (l'effet de la vieille action) et l'aire d'un nuage d'états.
-   Usage : window.figSLDMemoire(el), el = <div class="figmount"> vide dans un .board. Dépend de d3 7.9. Préfixe : sm-.
-   window.figSLDMemoire.verifier() renvoie le déterminant du pas de saute-mouton (doit valoir 1). */
+   Usage : window.figLAWMMemoire(el), el = <div class="figmount"> vide dans un .board. Dépend de d3 7.9. Préfixe : sm-.
+   window.figLAWMMemoire.verifier() renvoie le déterminant du pas de saute-mouton (doit valoir 1). */
 (function () {
   'use strict';
   var W0 = Math.PI, DT = 0.1, N = 80; // période 2 s, une image = 0,1 s, 8 s de déroulé
@@ -34,7 +34,7 @@
   }
   function matrice(rho) { var a = pas([1, 0], rho), b = pas([0, 1], rho); return [[a[0], b[0]], [a[1], b[1]]]; }
 
-  window.figSLDMemoire = function (el) {
+  window.figLAWMMemoire = function (el) {
     if (!window.d3) { el.innerHTML = '<p class="nofig">Figure indisponible (d3 manquant).</p>'; return; }
     injecte();
     var st = { k: 0, rho: .97, joue: false };
@@ -123,5 +123,5 @@
     new ResizeObserver(function (e) { root.classList.toggle('sm-narrow', e[0].contentRect.width < 520); }).observe(root);
     lis(); st.k = 30; maj();
   };
-  window.figSLDMemoire.verifier = function () { var M = matrice(1); return { det: M[0][0] * M[1][1] - M[0][1] * M[1][0] }; };
+  window.figLAWMMemoire.verifier = function () { var M = matrice(1); return { det: M[0][0] * M[1][1] - M[0][1] * M[1][0] }; };
 })();

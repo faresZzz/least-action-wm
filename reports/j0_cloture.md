@@ -220,7 +220,7 @@ Même banc sur une RTX 3090 de RunPod Community (16 cœurs, 62 Go, 0,22 $/h, pil
 
 **Fermeture des points ouverts (réponses de Captain, 17/11, 14 h 10).** Constat 3 : fermé par le constat 18. Constat 9
 (déroulé 8 → 16/32) : non pour J1, noté « à évaluer ». Constats 16, 17 et 19 : écrits au plan d'analyse de J1
-(`JOURNAL.md`, 17/11). Restent ouverts : **la machine de J1** (dossier « SLD · Où faire tourner J1 », essais proposés) et
+(`JOURNAL.md`, 17/11). Restent ouverts : **la machine de J1** (dossier « least-action-wm · Où faire tourner J1 », essais proposés) et
 **la porte de J0**, qui en dépend.
 
 **Mise à jour du 17/11 au soir.** La machine de J1 : **une RTX 3090 de RunPod Community** (16 cœurs, pilote CUDA ≥ 13),

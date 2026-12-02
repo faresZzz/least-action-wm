@@ -1,4 +1,4 @@
-/* Feuille commune des pages projet (SLD, CTE). Propriétaire : le fil SLD ; les autres pages l’importent sans la modifier.
+/* Feuille commune des pages projet (least-action-wm, CTE). Propriétaire : le fil least-action-wm ; les autres pages l’importent sans la modifier.
    Base : copie de cours_html/cours.css (style du cours), puis les blocs propres aux pages projet en fin de fichier. */
 /* Styles communs aux quatre variantes du test d'animation.
    Mise en page : une colonne de lecture (~68 caractères), le « tableau » sombre (figure + équations)
@@ -273,7 +273,7 @@ pre.code .c { color: var(--board-soft); }
   .spirale-wrap .sp-pt text { font-size: 17px; stroke-width: 4px; }
 }
 
-/* ===================== Pages projet (SLD, CTE) ===================== */
+/* ===================== Pages projet (least-action-wm, CTE) ===================== */
 /* Couleurs d'état (progression), lisibles sur la page dans les deux thèmes */
 :root { --ok: #2f7d3a; --encours: #9a7300; --avenir: #6b7385; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ok: #83C167; --encours: #F7D96F; --avenir: #8d94a3; } }

@@ -1,7 +1,7 @@
-/* Physique partagée des figures SLD : le pendule du protocole et les outils du planificateur de démonstration.
+/* Physique partagée des figures least-action-wm : le pendule du protocole et les outils du planificateur de démonstration.
    Pendule : theta = 0 en bas, theta = pi en haut ; theta'' = -(g/L) sin theta - gamma theta' + u / (m L^2).
    Une image = 0,1 s ; un couple est tenu par blocs de 3 images (0,3 s), comme dans le protocole.
-   Utilisable dans la page (window.SLDPhys) et sous Node (module.exports) pour les contrôles. */
+   Utilisable dans la page (window.LAWMPhys) et sous Node (module.exports) pour les contrôles. */
 (function (racine) {
   'use strict';
   var G = 9.81, PI = Math.PI;
@@ -102,5 +102,5 @@
 
   var api = { P: P, image: image, rk4: rk4, energie: energie, ecartHaut: ecartHaut, dansBoite: dansBoite,
     deroule: deroule, cout: cout, planifier: planifier, Planificateur: Planificateur, pompe: pompe, alea: alea };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.SLDPhys = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.LAWMPhys = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -1,4 +1,4 @@
-"""Data of the J1 figure of the SLD page, from runs/j1_analyse/summary.json -> docs/figures/sld-j1-donnees.js.
+"""Data of the J1 figure of the least-action-wm page, from runs/j1_analyse/summary.json -> docs/figures/lawm-j1-donnees.js.
 
     .venv/bin/python reports/j1_page.py
 """
@@ -18,5 +18,5 @@ for p in PLANNERS:
     if all(f"{p}|1|{H}|0.1" in S["oracle"] for H in HS):
         out["held"][f"oracle|{p}"] = [[S["oracle"][f"{p}|1|{H}|0.1"]["held"]] for H in HS]
 js = "/* Généré par reports/j1_page.py à partir de runs/j1_analyse/summary.json. Ne pas éditer. */\n"
-(ROOT / "docs" / "figures" / "sld-j1-donnees.js").write_text(js + "window.SLDJ1 = " + json.dumps(out, ensure_ascii=False) + ";\n")
+(ROOT / "docs" / "figures" / "lawm-j1-donnees.js").write_text(js + "window.LAWMJ1 = " + json.dumps(out, ensure_ascii=False) + ";\n")
 print("ok")

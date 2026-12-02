@@ -2,7 +2,7 @@
 
 Demande de Captain (25/11, 10 h 04) : trouver si la cause vient de l'architecture, des données, de la fonction de score
 ou d'autre chose, puis la résoudre sans tricher. Plan en 4 étapes validé le 25/11 (passation
-`.agents/notes/passation/sld-faire-reussir.md`). Gratuit, sur le Mac. Script : `scripts/diagnostic_cause.py`.
+`.agents/notes/passation/lawm-faire-reussir.md`). Gratuit, sur le Mac. Script : `scripts/diagnostic_cause.py`.
 Sorties : `runs/diagnostic_cause/` (ignoré par git).
 
 Au moment d'écrire, sont connus : R (prédit) de chaque modèle (JOURNAL « 24/11 (nuit) ») et le fait que V confond haut et
@@ -253,7 +253,7 @@ la fidélité des sensibilités (cosinus de J1 : LeHami −0,10 contre 0,99 pour
 
 ## Étape 7 — pourquoi le gradient ne trouve pas le plan : préférence et pente (écrit avant les chiffres, 25/11, 16 h 30)
 
-Demande du 25/11 (passation `.agents/notes/passation/sld-pente-gradient.md`). Gratuit, sur le Mac (2 cœurs, le pilote CTE
+Demande du 25/11 (passation `.agents/notes/passation/lawm-pente-gradient.md`). Gratuit, sur le Mac (2 cœurs, le pilote CTE
 tourne). Script : `scripts/diagnostic_pente.py`. Sorties : `runs/diagnostic_cause/step7_*`. Score « σ du but » pour tous
 les modèles (le même que l'étape 5). Graine 0. Mêmes 20 départs, H = 42, u* en cache (comme R et le test 2).
 Déjà fait, non refait : la préférence (b) du test 2 avec l'ancien score (VK 0,00, B 0,00, b0s J1 0,55, b3f 0,70 ; K non

@@ -88,15 +88,15 @@ def main():
     out = OUT / stamp
     out.mkdir(parents=True)
     code_in, code_out = rp.one_time_code(), rp.one_time_code()
-    bundle = make_bundle(out / "sld_bundle.tar.gz")
+    bundle = make_bundle(out / "lawm_bundle.tar.gz")
     hard = int((a.hours + 0.75) * 3600)  # dead-man timer inside the pod: deadline + delivery wait + margin
     job = {"stage": a.stage, "runs": [r for r in a.runs.split(",") if r], "k": a.k, "hours": a.hours,
            "extra": a.extra, "out_code": code_out}
     if a.bench:
         arm, ks, steps = a.bench.split(":")
         job["bench"] = {"arm": arm, "ks": [int(k) for k in ks.split(",")], "steps": int(steps)}
-    body = rp.create_body({"SLD_IN_CODE": code_in, "SLD_JOB": json.dumps(job), "SLD_HARD_S": str(hard)},
-                          gpu=a.gpu, cloud=a.cloud, disk_gb=a.disk, min_vcpu=a.vcpu, min_ram_gb=a.ram, name=f"sld-{stamp}")
+    body = rp.create_body({"LAWM_IN_CODE": code_in, "LAWM_JOB": json.dumps(job), "LAWM_HARD_S": str(hard)},
+                          gpu=a.gpu, cloud=a.cloud, disk_gb=a.disk, min_vcpu=a.vcpu, min_ram_gb=a.ram, name=f"lawm-{stamp}")
     send_log = open(out / "send.log", "w")
     sender = subprocess.Popen(["runpodctl", "send", "--code", code_in, str(bundle)], cwd=out, stdout=send_log,
                               stderr=subprocess.STDOUT)
@@ -108,7 +108,7 @@ def main():
     if not full_in:
         sender.terminate()
         raise SystemExit("runpodctl send printed no code: nothing launched (see send.log)")
-    body["env"]["SLD_IN_CODE"] = full_in
+    body["env"]["LAWM_IN_CODE"] = full_in
     try:
         try:
             pod = rp.api("POST", "/pods", key, body)
