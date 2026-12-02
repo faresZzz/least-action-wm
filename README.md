@@ -39,7 +39,7 @@ src/least_action_wm/
 patches/      Apple-silicon fix for LeHami (MPS autograd + contiguity)
 scripts/      setup_third_party.sh: pinned clones + patch
 JOURNAL.md    dated changes to the protocol (French)
-docs/         project page (index.html, figures; vendor: KaTeX MIT, d3 ISC)
+docs/         notes on the rented-GPU launcher (modal.md)
 ```
 
 ## Usage
@@ -56,8 +56,6 @@ pytest -q -m slow              # long tests
 ```
 
 Pinned commits: LeHami `f76f65f`, stable-worldmodel `21446f1`, le-wm `8edfeb3`.
-
-Project page: serve `docs/` (e.g. `python3 -m http.server -d docs`) and open `index.html`.
 
 ## Results so far
 
@@ -104,6 +102,12 @@ Exploratory study on one task and one system; the diagnosis mostly uses one trai
 written before their numbers and are logged with them in `JOURNAL.md` and `reports/diagnostic_cause/regles.md`,
 with two exceptions: two extra controls (steps 6a and 7a) were added after raw readings were known, and the report
 marks the readings that rest on them as indicative.
+
+## AI use statement
+
+AI coding assistants were used throughout this project: for much of the code and the tests, for independent
+reviews, and for drafting and checking text. I chose the questions, made the decisions recorded in the journal,
+and take full responsibility for the scientific claims and all written content.
 
 ## License
 

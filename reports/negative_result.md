@@ -116,8 +116,8 @@ the gap between the two models in our setup.
 One task, one system, one model size, one training recipe, all trained by us: the most likely explanations are on our
 side, and none of this is a general statement about symplectic world models or about LeHami. The diagnosis (steps 5
 to 7) uses one training seed. The planner does go where the model is wrong, but the error is shared across seeds and
-is not repaired by on-policy data; whether data through the swing-up itself would repair it was not tested. The page
-and the journal keep every number with its rule.
+is not repaired by on-policy data; whether data through the swing-up itself would repair it was not tested. The
+journal keeps every number with its rule.
 
 The preference reading for K and VK (they rate their own plan above u*) rests on a weak control. The first negative
 control (a shifted plan) failed (0.55, not below 0.5), so the reading was blocked. A second control (the null plan)
@@ -137,5 +137,4 @@ paper also suggests (Section 4.5); and repeating the diagnosis on more than one 
 Raw outputs are not in git; the verdict-bearing files are archived with their hashes, see `evidence/README.md`.
 Rules and readings: `reports/diagnostic_cause/regles.md` (steps 1 to 9), `JOURNAL.md` (19 to 26 November).
 Scripts: `scripts/diagnostic_cause.py`, `scripts/diagnostic_pente.py`, `scripts/eval_sigma_but.py`,
-`scripts/diagnostic_echec.py`, `scripts/ensemble_pessimisme.py`, `scripts/boucle_donnees.py`; closed-loop tables `reports/j1bis_analyse/tables.md`. Project page: `docs/index.html`
-(French).
+`scripts/diagnostic_echec.py`, `scripts/ensemble_pessimisme.py`, `scripts/boucle_donnees.py`; closed-loop tables `reports/j1bis_analyse/tables.md`.

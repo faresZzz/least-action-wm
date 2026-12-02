@@ -86,3 +86,11 @@ GEMINI.md
 
 # Compétence Modal installée par `modal skills install --claude -y` (2 Mo de docs, reproductible)
 /.claude/skills/modal/
+
+# Page de suivi interne (journal de progression en français) : gardée en local, hors du dépôt public.
+/docs/index.html
+/docs/README.md
+/docs/commun.css
+/docs/preparer_artifact.py
+/docs/figures/
+/docs/vendor/
