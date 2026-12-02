@@ -20,7 +20,8 @@ expériences et portes »).
    du papier (corrélation moyenne 0,56) au moins autant que ses graines se suivent entre elles (0,47) ; 6 cases × 3
    paires, `table2_detail.json`. C'est compatible avec la variabilité d'une graine à l'autre, sans le démontrer : une
    part de cet accord vient simplement de ce que certains épisodes sont faciles pour tous.
-2. **Le fait central de least-action-wm est retrouvé.** Depuis l'état encodé d'une seule image, LeHami lit la vitesse (R²(ω) de la
+2. **Le fait central de LeHami est retrouvé.** Depuis son état latent, LeHami lit la vitesse (correction du 2/12 : « d'une seule image » était faux, son impulsion est
+   calculée sur quatre images par un filtre de Savitzky-Golay fixe ; R²(ω) de la
    sonde MLP 0,988 ; papier 0,987), LeWM b0s ne la lit pas (−0,011 ; papier −0,011). LeWM reconstitue la vitesse à
    partir de ses trois derniers latents : après un pas du prédicteur, une sonde MLP réajustée la lit à 0,990. Mais le
    but de la table 2 est encodé à partir d'une seule image, sans vitesse. Au critère « vitesse au but », LeWM réussit 16 %

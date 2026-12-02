@@ -480,7 +480,7 @@
   </div>
 
   <h3 id="controle">Contrôle sur machine, 15 novembre</h3>
-  <div class="prose"><p>Avant d’écrire le protocole, la proposition a été vérifiée par un script, sans aucun entraînement : seulement de l’algèbre et la physique connue du pendule (<code>sld/theorie/verif_gramien.py</code>).</p></div>
+  <div class="prose"><p>Avant d’écrire le protocole, la proposition a été vérifiée par un script, sans aucun entraînement : seulement de l’algèbre et la physique connue du pendule (script de travail, hors de ce dépôt).</p></div>
   <div class="tab"><table>
     <thead><tr><th>Ce qui est contrôlé</th><th>Résultat</th></tr></thead>
     <tbody>
@@ -638,7 +638,7 @@
   </figure>
   <div class="prose">
     <p><b>Lecture de la carte.</b> Les 12 cases qui décident sont vertes face aux valeurs imprimées : la condition des tables est remplie. Recalculées sur les graines brutes du papier, 11 le restent : le R² de la vitesse du 25-NN de LeWM sort de peu (−0,1043 contre −0,1028 ± 0,0005). La porte reste ouverte jusqu’au devis. Deux cases rapportées sans décider sont rouges, et aucune ne dit quelque chose de physique. L’erreur d’angle du 25-NN de LeWM tombe pile entre deux graines du papier (1,087 contre 1,086 et 1,088) : sa fenêtre imprimée, « 1,1 ± 0,0 », est un effet d’arrondi. L’erreur de vitesse de la ridge de LeHami dépasse le papier de 0,4 %. Un point demande de l’honnêteté : avec les valeurs brutes des trois graines au lieu des valeurs imprimées (et l’écart type d’échantillon, celui de la table 1 imprimée), une case décisive sort. Le R² de la vitesse du 25-NN de LeWM vaut −0,1043 contre −0,1028 ± 0,0005. La conclusion ne change pas (LeWM ne lit pas la vitesse), mais une fenêtre aussi étroite sur un R² nul pèse peu : avec trois graines, l’écart type lui-même est mal connu.</p>
-    <p><b>Le fait central de LeHami est retrouvé.</b> Depuis l’état encodé d’une seule image, LeHami lit la vitesse presque parfaitement (R² de 0,988 avec la sonde MLP, 0,987 dans le papier) ; LeWM ne la lit pas du tout (−0,011, comme le papier). Une image seule ne montre pas la vitesse. LeWM la reconstitue à partir de ses trois derniers latents : après un pas de son prédicteur, une sonde MLP réajustée la lit à 0,99. Mais l’état qu’il encode à partir d’une image n’en contient rien, et le but de la table 2 est encodé à partir d’une seule image. La conséquence se voit en planification : au critère « vitesse au but », LeWM réussit 16 % des épisodes, moins que le couple nul (24 %, chiffre du papier).</p>
+    <p><b>Le fait central de LeHami est retrouvé.</b> Depuis son état latent, LeHami lit la vitesse presque parfaitement (R² de 0,988 avec la sonde MLP, 0,987 dans le papier), grâce à une impulsion calculée sur quatre images par un filtre de Savitzky-Golay fixe ; l’état de LeWM, encodé à partir d’une seule image, ne la contient pas (−0,011, comme le papier). Une image seule ne montre pas la vitesse. LeWM la reconstitue à partir de ses trois derniers latents : après un pas de son prédicteur, une sonde MLP réajustée la lit à 0,99. Mais l’état qu’il encode à partir d’une image n’en contient rien, et le but de la table 2 est encodé à partir d’une seule image. La conséquence se voit en planification : au critère « vitesse au but », LeWM réussit 16 % des épisodes, moins que le couple nul (24 %, chiffre du papier).</p>
   </div>
   <figure class="board">
     <div class="figmount" id="fig-j0-episodes"></div>
@@ -782,11 +782,7 @@
   <div class="sources">
     <p class="label">Sources du projet</p>
     <ul>
-      <li>Plan scientifique validé : <a href="https://claude.ai/artifact/8UKxuYaXivufm7BNTTnC5a">least-action-wm : plan scientifique</a> · copie <code>sld/PLAN_SCIENTIFIQUE_SLD_2026-11-14.md</code></li>
-      <li>Protocole, qui fait foi : <a href="https://claude.ai/artifact/7jbJdMnXg2QJAXCcJrAHPS">least-action-wm : protocole</a> · copie <code>sld/PROTOCOLE_SLD_2026-11-15.md</code></li>
-      <li>Relecture critique : <a href="https://claude.ai/artifact/CvdBxuK79Z5LEHoxif2FNn">least-action-wm : relecture critique du socle</a></li>
-      <li>Contrôle de la théorie : <code>sld/theorie/verif_gramien.py</code></li>
-      <li>État de l’art du 14 novembre (SALT et les autres papiers) : <code>sld/ETAT_DE_L_ART_SLD_2026-11-14.md</code> · cycle 1 : <code>sld/TOPO_SIMPLE_SLD_2026-11-14.md</code></li>
+      <li>Plan scientifique, protocole du 15 novembre, relecture critique et script de contrôle de la théorie : documents de travail, hors de ce dépôt. Les règles de lecture et leurs dates sont dans <code>JOURNAL.md</code> et <code>reports/diagnostic_cause/regles.md</code>.</li>
       <li>Code repris : <a href="https://github.com/rominay/LeHami">LeHami</a> · <a href="https://github.com/galilai-group/stable-worldmodel">stable-worldmodel</a> · <a href="https://github.com/michael-psenka/le-wm-grasp">le-wm-grasp</a></li>
     </ul>
   </div>
@@ -811,6 +807,7 @@
       <li>24 novembre 2026 (nuit) : diagnostic de l’échec, sur le Mac : le coût latent ne reconnaît pas le plan optimal ; la mesure R, écrite avant de lire 9 évaluations, les prédit (ρ = −0,87) ; rapport <code>reports/diagnostic_echec/</code>.</li>
       <li>25 novembre 2026 (soir) : pourquoi le gradient ne trouve pas le plan : la pente de K suit la vraie physique (0,81), celle de VK non ; K et VK préfèrent leur propre plan au vrai (second contrôle écrit le 26/11 après l’échec du premier, chiffres déjà connus : préférence indicative) : la recherche n’est pas en cause (<code>reports/diagnostic_cause/regles.md</code>, étape 7).</li>
       <li>30 novembre 2026 : audit externe et corrections. « 12 sur 12 » vaut face aux valeurs imprimées du papier, 11 sur 12 sur ses graines brutes ; aucun essai n’a de frottement ; « tenu » = 10 images, 0,9 s (avec 11 images, le témoin passe de 15,0 à 13,8 sur 20, LeHami reste à 0) ; la préférence de K et VK repose sur un contrôle écrit après coup. Les fichiers qui portent les verdicts sont copiés hors du Mac, avec leurs empreintes (<code>evidence/</code>), et un clone neuf redonne les tables de J1 et J1-bis à l’identique.</li>
+      <li>2 décembre 2026 : relecture avant publication. README et rapport anglais reformulés (travail en cours ; nos modèles bâtis sur LeHami ne planifient pas encore cette tâche ; ce que le papier LeHami dit lui-même de la planification ; pistes suivantes) ; huit chiffres ou formules précisés contre leurs sources ; « LeHami lit la vitesse depuis une seule image » corrigé (son impulsion est calculée sur quatre images) ; liens vers les documents de travail retirés de cette page. Cette page reste un journal de suivi : ses titres disent « LeHami » pour « notre modèle bâti sur LeHami, entraîné par nous ».</li>
     </ul>
   </div>
 </section>
